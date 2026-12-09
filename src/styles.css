@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply min-w-[320px] bg-ivory font-sans text-espresso antialiased;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    @apply bg-gold text-white;
+  }
+}
+
+@layer components {
+  .page-shell {
+    @apply mx-auto w-[calc(100%-40px)] max-w-site lg:w-[calc(100%-96px)];
+  }
+
+  .heading-serif {
+    @apply font-display font-medium;
+  }
+
+  .kicker {
+    @apply text-xs font-medium uppercase tracking-[0.16em] text-gold-ink;
+  }
+
+  .field {
+    @apply w-full rounded-sm border border-outline bg-surface-card px-3.5 py-3 text-espresso focus:border-gold focus:outline-none focus:ring-1 focus:ring-gold;
+  }
+
+  .primary-action {
+    @apply inline-flex items-center justify-center rounded-sm bg-espresso px-6 py-3 text-sm font-medium text-ivory transition-colors hover:bg-espresso-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-espresso;
+  }
+}
