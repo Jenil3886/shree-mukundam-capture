@@ -17,8 +17,8 @@ export async function studioApi<T>(
   options?: RequestInit,
 ): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, {
-    ...options,
     credentials: 'include',
+    ...options,
   });
   if (response.status === 204) return undefined as T;
   const body = await response.json().catch(() => null);
