@@ -3,6 +3,12 @@ const apiBase = (
   (import.meta.env.DEV ? 'http://localhost:3001/api' : '/api')
 ).replace(/\/+$/, '');
 
+export interface StudioSession {
+  authenticated: true;
+  role: 'owner';
+  expiresAt: string;
+}
+
 export class StudioApiError extends Error {
   constructor(
     public readonly status: number,

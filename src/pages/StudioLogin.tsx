@@ -1,42 +1,79 @@
 import { useState, type FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { studioApi, postJson } from '../components/studio/api';
+import { useNavigate } from 'react-router-dom';
+import {
+  studioApi,
+  postJson,
+  type StudioSession,
+} from '../components/studio/api';
 import { useStudio } from '../components/studio/studioContext';
+
+function studioAccessUrl(path: '/studio/setup' | '/studio/forgot-password') {
+  const configured =
+    import.meta.env.VITE_STUDIO_URL ||
+    (import.meta.env.DEV ? 'http://localhost:5181' : '');
+  if (!configured) return;
+  try {
+    const studio = new URL(configured);
+    if (
+      !(
+        studio.protocol === 'https:' ||
+        (import.meta.env.DEV && studio.protocol === 'http:')
+      ) ||
+      studio.username ||
+      studio.password
+    )
+      return;
+    const destination = new URL(path, studio.origin);
+    destination.searchParams.set('returnTo', 'portfolio');
+    return destination.href;
+  } catch {
+    return;
+  }
+}
 
 export default function StudioLogin() {
   const navigate = useNavigate();
-  const { setAuthenticated } = useStudio();
-  const { hash } = useLocation();
-  const token = new URLSearchParams(hash.slice(1)).get('token');
-  const [email, setEmail] = useState('');
+  const { authenticated, setSession, setEditing } = useStudio();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const setup = studioAccessUrl('/studio/setup');
+  const reset = studioAccessUrl('/studio/forgot-password');
+
+  function openPortfolio() {
+    setEditing(true);
+    navigate('/', { replace: true });
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
     setBusy(true);
     setError('');
-    setMessage('');
     try {
-      if (token) {
-        await studioApi('/studio/verify', postJson({ token }));
-        setAuthenticated(true);
-        navigate('/', { replace: true });
-      } else {
-        const result = await studioApi<{ message: string }>(
-          '/studio/login',
-          postJson({ email }),
-        );
-        setMessage(result.message);
-      }
+      const session = await studioApi<StudioSession>(
+        '/studio/login',
+        postJson({
+          email: values.get('email'),
+          password: values.get('password'),
+        }),
+      );
+      if (!session.authenticated || session.role !== 'owner')
+        throw new Error('Sign in with the Studio Owner account.');
+      setSession(session);
+      openPortfolio();
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Could not connect to the studio.',
+        cause instanceof TypeError
+          ? 'Could not connect to Studio. Please try again.'
+          : cause instanceof Error
+            ? cause.message
+            : 'Could not sign in.',
       );
     } finally {
+      const password = form.elements.namedItem('password');
+      if (password instanceof HTMLInputElement) password.value = '';
       setBusy(false);
     }
   }
@@ -44,59 +81,76 @@ export default function StudioLogin() {
   return (
     <main className="page-shell flex-1 py-10 md:py-16">
       <div className="mx-auto max-w-md rounded-sm border border-outline bg-surface-low p-6 md:p-8">
-        <p className="kicker">Private studio</p>
-        <h1 className="heading-serif mt-2 text-4xl">Studio sign-in</h1>
-        <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
-          {token ? (
-            <p className="text-sm text-on-muted">
-              Continue to sign in with this link.
-            </p>
-          ) : (
+        <p className="kicker">Portfolio photo editing</p>
+        <h1 className="heading-serif mt-2 text-4xl">Owner sign-in</h1>
+        <p className="mt-2 text-sm text-on-muted">
+          Use your Shree Capture Studio email and password.
+        </p>
+        {authenticated ? (
+          <button
+            type="button"
+            className="primary-action mt-6"
+            onClick={openPortfolio}
+          >
+            Open portfolio editor
+          </button>
+        ) : (
+          <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
             <label className="flex flex-col gap-2 text-sm font-medium">
               Studio email
               <input
                 type="email"
                 className="field"
                 name="email"
-                autoComplete="email"
+                autoComplete="username"
                 required
                 maxLength={254}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
               />
             </label>
-          )}
-          <button
-            type="submit"
-            className="primary-action disabled:opacity-60"
-            disabled={busy}
-          >
-            {token ? 'Continue as admin' : 'Email me a sign-in link'}
-          </button>
-          {token && (
+            <label className="flex flex-col gap-2 text-sm font-medium">
+              Password
+              <input
+                type="password"
+                className="field"
+                name="password"
+                autoComplete="current-password"
+                required
+                maxLength={256}
+              />
+            </label>
             <button
-              type="button"
+              type="submit"
+              className="primary-action disabled:opacity-60"
               disabled={busy}
-              className="text-sm underline"
-              onClick={() => {
-                setError('');
-                navigate('/studio/login', { replace: true });
-              }}
             >
-              Request a new link
+              {busy ? 'Signing in…' : 'Sign in'}
             </button>
-          )}
-          {!token && message && (
-            <p role="status" className="text-sm">
-              {message}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="text-sm">
-              {error}
-            </p>
-          )}
-        </form>
+            {error && (
+              <p role="alert" className="text-sm">
+                {error}
+              </p>
+            )}
+          </form>
+        )}
+        {setup && reset && !authenticated && (
+          <nav
+            aria-label="Account access"
+            className="mt-5 flex flex-wrap justify-between gap-3 text-sm"
+          >
+            <a
+              className="underline decoration-gold underline-offset-4"
+              href={setup}
+            >
+              First-time setup
+            </a>
+            <a
+              className="underline decoration-gold underline-offset-4"
+              href={reset}
+            >
+              Forgot password?
+            </a>
+          </nav>
+        )}
       </div>
     </main>
   );

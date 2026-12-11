@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useStudio } from './studioContext';
-import { studioApi } from './api';
+import { postJson, studioApi } from './api';
 
 export default function StudioToolbar() {
-  const { authenticated, editing, setEditing, setAuthenticated } = useStudio();
+  const { authenticated, editing, setEditing, setSession } = useStudio();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -13,8 +13,8 @@ export default function StudioToolbar() {
     setBusy(true);
     setError('');
     try {
-      await studioApi('/studio/logout', { method: 'POST' });
-      setAuthenticated(false);
+      await studioApi('/studio/logout', postJson({}));
+      setSession(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not sign out.');
     } finally {
