@@ -1,85 +1,130 @@
+import { useLayoutEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { studioName } from '../../data/contacts';
 
-const logo = (
-  <svg
-    width="46"
-    height="36"
-    viewBox="0 0 92 72"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-    className="h-7 w-9 shrink-0 text-espresso md:h-9 md:w-[46px]"
-  >
-    <rect x="26" y="6" width="16" height="5" rx="2.5" fill="currentColor" />
-    <rect x="28" y="9" width="12" height="1.5" className="fill-gold" />
-    <path
-      d="M14 22C14 16.4772 18.4772 12 24 12H54C58.4183 12 62 15.5817 62 20V21C62 22.6569 63.3431 24 65 24H72C76.4183 24 80 27.5817 80 32V52C80 57.5228 75.5228 62 70 62H14V22Z"
-      stroke="currentColor"
-      strokeWidth="4.2"
-      strokeLinejoin="round"
+function HeaderWordmark() {
+  const [unavailable, setUnavailable] = useState(false);
+  if (unavailable) {
+    // Keep navigation usable when an owner-supplied export is absent.
+    // Never substitute an opaque wordmark on the photographic opening.
+    return (
+      <span className="header-brand-fallback">
+        <img
+          src="/brand/shree-capture-symbol.png"
+          width="240"
+          height="198"
+          alt=""
+        />
+        <span>
+          Shree
+          <br />
+          Capture
+        </span>
+      </span>
+    );
+  }
+  return (
+    <img
+      className="header-wordmark"
+      src="/brand/shree-capture-dark.png"
+      width="900"
+      height="251"
+      loading="eager"
+      fetchPriority="high"
+      decoding="sync"
+      alt=""
+      onError={() => setUnavailable(true)}
     />
-    <path
-      d="M35 32C35 28.5 38 26 42 26C45 26 47.5 27.5 48.2 29.5M35 32C35 36.5 46 37 46 42.5C46 46.5 42.5 49 38 49C34.5 49 32 47 31.5 44.5M47 49V31L54 43L61 31V49"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M47 34C50 25 56 17 63 14C60 22 55 29 48 35"
-      className="stroke-gold"
-      strokeWidth="2"
-      strokeLinecap="round"
-    />
-    <circle cx="59" cy="18" r="2.2" fill="currentColor" />
-    <path
-      d="M31 53C38 51 48 45 55 37"
-      className="stroke-gold"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    />
-  </svg>
-);
+  );
+}
 
 export default function SiteHeader() {
   const location = useLocation();
+  const [scrolled, setScrolled] = useState(() => {
+    if (window.scrollY > 16) return true;
+    try {
+      const saved = sessionStorage.getItem(
+        `public-scroll:${location.pathname}${location.search}`,
+      );
+      return saved !== null && Number(saved) > 16;
+    } catch {
+      return false;
+    }
+  });
+  const [menuOpen, setMenuOpen] = useState(false);
+  useLayoutEffect(() => {
+    const update = () => setScrolled(window.scrollY > 16);
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('pageshow', update);
+    const frame = window.requestAnimationFrame(update);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('pageshow', update);
+    };
+  }, []);
+  const closeMenu = () => setMenuOpen(false);
   return (
-    <header className="border-b border-outline bg-ivory">
-      <div className="page-shell flex items-center justify-between gap-3 py-3 md:py-4">
+    <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+      <div className="header-container">
         <Link
           to="/"
-          aria-label="Shree Mukundam Capture home"
-          className="flex shrink-0 items-center gap-2 md:gap-3"
+          aria-label={`${studioName} home`}
+          className="brand-link"
+          onClick={closeMenu}
         >
-          {logo}
-          <span className="font-display text-base md:hidden">SM Capture</span>
-          <span className="hidden leading-none md:block">
-            <span className="block font-display text-lg tracking-wide md:text-xl">
-              SHREE MUKUNDAM
-            </span>
-            <span className="mt-1 block text-[10px] uppercase tracking-[.2em] text-gold-ink md:text-xs">
-              Capture
-            </span>
-          </span>
+          <HeaderWordmark />
         </Link>
+        <button
+          type="button"
+          className="mobile-menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="public-navigation"
+          onClick={() => setMenuOpen(!menuOpen)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') closeMenu();
+          }}
+        >
+          {menuOpen ? 'Close' : 'Menu'}{' '}
+          <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
+        </button>
         <nav
+          id="public-navigation"
           aria-label="Primary navigation"
-          className="flex items-center gap-1 text-[11px] text-on-muted min-[360px]:gap-2 sm:gap-4 sm:text-xs md:gap-8 md:text-sm"
+          className={`header-navigation ${menuOpen ? 'is-open' : ''}`}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              closeMenu();
+              document
+                .querySelector<HTMLButtonElement>('.mobile-menu-toggle')
+                ?.focus();
+            }
+          }}
         >
           <Link
-            className={`px-1 py-2 ${location.pathname === '/work' ? 'border-b border-gold text-espresso' : 'hover:text-espresso'}`}
+            aria-current={location.pathname === '/work' ? 'page' : undefined}
+            className="nav-link"
             to="/work"
+            onClick={closeMenu}
           >
             Our Work
           </Link>
-          <Link className="px-1 py-2 hover:text-espresso" to="/#about">
+          <Link className="nav-link" to="/#about" onClick={closeMenu}>
             About
           </Link>
           <Link
-            className={`rounded-sm bg-espresso px-3 py-2 text-ivory hover:bg-espresso-hover md:px-6 md:py-2.5`}
+            className="header-enquire"
             to="/enquiry"
+            aria-current={location.pathname === '/enquiry' ? 'page' : undefined}
+            onClick={closeMenu}
           >
-            Enquire
+            <span className="header-enquire-label">Enquire</span>
+            <span className="header-enquire-arrow" aria-hidden="true">
+              ↗
+            </span>
           </Link>
         </nav>
       </div>

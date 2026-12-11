@@ -14,28 +14,35 @@ type StoryCardProps = {
   story: Story;
   frame: keyof typeof frames;
   className?: string;
+  headingLevel?: 2 | 3;
 };
 
-export default function StoryCard({ story, frame, className }: StoryCardProps) {
+export default function StoryCard({
+  story,
+  frame,
+  className,
+  headingLevel = 2,
+}: StoryCardProps) {
+  const Heading = `h${headingLevel}` as const;
   return (
-    <article className={`group relative ${className ?? ''}`}>
+    <article
+      data-reveal
+      className={`story-card group relative ${className ?? ''}`}
+    >
       <div
         className={`overflow-hidden rounded-sm bg-surface-image ${frames[frame]}`}
       >
-        <Photo
-          id={storyCoverId(story.slug)}
-          className="transition-transform duration-300 group-hover:scale-[1.015]"
-        />
+        <Photo id={storyCoverId(story.slug)} />
       </div>
       <div className="flex items-baseline justify-between gap-3 border-b border-outline py-3">
-        <h2 className="heading-serif text-xl leading-tight group-hover:text-gold-ink md:text-2xl">
+        <Heading className="heading-serif text-2xl leading-tight group-hover:text-gold-ink md:text-[30px]">
           <Link
             to={`/story/${story.slug}`}
             className="after:absolute after:inset-0"
           >
             {story.cardTitle ?? story.title}
           </Link>
-        </h2>
+        </Heading>
         <span className="kicker shrink-0">{story.category}</span>
       </div>
     </article>

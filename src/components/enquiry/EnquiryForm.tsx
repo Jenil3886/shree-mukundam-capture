@@ -163,7 +163,7 @@ export default function EnquiryForm({
         <legend className="mb-2 text-xs font-medium">
           Send WhatsApp message to
         </legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           {studioContacts.map((contact) => (
             <label key={contact.id} className="cursor-pointer">
               <input
@@ -176,7 +176,7 @@ export default function EnquiryForm({
               <span className="flex h-full flex-col gap-1 rounded-sm border border-outline bg-surface-card p-4 hover:border-gold peer-checked:border-espresso peer-checked:bg-surface-low peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
                 <span className="heading-serif text-2xl">{contact.name}</span>
                 <span className="text-xs text-on-muted">
-                  {formatPhone(contact.phone)} · {contact.focus}
+                  {formatPhone(contact.phone)}
                 </span>
               </span>
             </label>
@@ -186,7 +186,7 @@ export default function EnquiryForm({
       <div className="flex flex-col gap-2 rounded-sm border border-outline bg-surface-low p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="whatsapp-message" className="kicker">
-            WhatsApp Message Preview (Editable)
+            Your WhatsApp message
           </label>
           <span className="text-xs text-on-muted">To: {recipient.name}</span>
         </div>

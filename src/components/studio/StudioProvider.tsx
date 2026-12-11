@@ -11,6 +11,8 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    // Public browsing never waits indefinitely for optional remote overrides.
+    const timeout = window.setTimeout(() => controller.abort(), 6000);
     const options = { signal: controller.signal };
     void studioApi<SavedPhoto[]>('/photos', options)
       .then((placements) =>
@@ -28,7 +30,10 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         /* An unavailable session endpoint keeps the site in public mode. */
       });
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, []);
 
   function updateAuthentication(value: boolean) {

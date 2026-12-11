@@ -10,13 +10,17 @@ export default function OurWork() {
     : stories;
 
   return (
-    <main className="page-shell flex-1 py-10 lg:py-16">
+    <main className="portfolio-page page-shell flex-1">
       <div className="mb-8 flex flex-col gap-6 lg:mb-10">
-        <div>
-          <p className="kicker">Portfolio</p>
-          <h1 className="heading-serif mt-1 text-[32px] leading-none lg:text-[56px]">
-            Our Work
-          </h1>
+        <div className="portfolio-heading">
+          <div>
+            <p className="kicker section-index">The collected stories</p>
+            <h1 className="editorial-title">Our Work</h1>
+          </div>
+          <p>
+            Portraits, celebrations and places. A collection of moments we keep
+            coming back to.
+          </p>
         </div>
         <div
           role="group"

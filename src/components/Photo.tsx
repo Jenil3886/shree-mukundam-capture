@@ -1,7 +1,142 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { photoPlacements } from '../data/photoPlacements';
 import { useStudio } from './studio/studioContext';
 import PhotoEditor from './studio/PhotoEditor';
+
+function PhotoImage({
+  photo,
+  fallback,
+  hero,
+  className,
+  sizes,
+}: {
+  photo: {
+    src: string;
+    alt: string;
+    crop: string;
+    width?: number;
+    height?: number;
+    variants?: { src: string; width: number }[];
+  };
+  fallback: string;
+  hero: boolean;
+  className: string;
+  sizes?: string;
+}) {
+  const image = useRef<HTMLImageElement>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
+    'loading',
+  );
+  const [useFallback, setUseFallback] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const element = image.current;
+    if (!element) return;
+    let timer: number | undefined;
+    const start = () => {
+      timer = window.setTimeout(
+        () => setStatus((current) => (current === 'ready' ? current : 'error')),
+        8000,
+      );
+    };
+    const observer =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              if (entries.some((entry) => entry.isIntersecting)) {
+                start();
+                observer?.disconnect();
+              }
+            },
+            { rootMargin: '200px' },
+          )
+        : undefined;
+    if (observer) observer.observe(element);
+    else start();
+    return () => {
+      window.clearTimeout(timer);
+      observer?.disconnect();
+    };
+  }, [attempt, useFallback]);
+  function failed() {
+    if (!useFallback && photo.src !== fallback) {
+      setUseFallback(true);
+      setStatus('loading');
+    } else setStatus('error');
+  }
+  return (
+    <>
+      <img
+        ref={image}
+        key={`${attempt}-${useFallback}`}
+        src={useFallback ? fallback : photo.src}
+        alt={photo.alt}
+        width={photo.width ?? 1500}
+        height={photo.height ?? 1000}
+        srcSet={
+          useFallback
+            ? undefined
+            : photo.variants
+                ?.map((variant) => `${variant.src} ${variant.width}w`)
+                .join(', ')
+        }
+        sizes={photo.variants && !useFallback ? sizes : undefined}
+        loading={hero ? 'eager' : 'lazy'}
+        fetchPriority={hero ? 'high' : 'auto'}
+        decoding="async"
+        onLoad={() => setStatus('ready')}
+        onError={failed}
+        style={{ objectPosition: photo.crop }}
+        className={`portfolio-image h-full w-full object-cover ${status === 'ready' || (hero && status === 'loading') ? 'opacity-100' : 'opacity-0'} ${className}`}
+      />
+      {status === 'loading' && (
+        <div
+          className={hero ? 'hero-photo-loading' : 'photo-placeholder'}
+          role="status"
+        >
+          {hero ? (
+            <>
+              <span className="hero-loading-dot" aria-hidden="true" />
+              <span>Loading photograph</span>
+            </>
+          ) : (
+            <>
+              <img
+                src="/brand/emblem.webp"
+                width="48"
+                height="40"
+                alt=""
+                className="loading-emblem"
+              />
+              <span className="sr-only">Loading photograph</span>
+            </>
+          )}
+        </div>
+      )}
+      {status === 'error' && (
+        <div
+          className={
+            hero
+              ? 'hero-photo-loading'
+              : 'photo-placeholder gap-3 px-4 text-center text-xs text-on-muted'
+          }
+        >
+          <span>Photograph unavailable</span>
+          <button
+            type="button"
+            className="underline decoration-gold underline-offset-4"
+            onClick={() => {
+              setStatus('loading');
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Retry photograph
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function Photo({
   id,
@@ -21,19 +156,17 @@ export default function Photo({
   const photo = saved ?? placement;
 
   return (
-    <div className="relative h-full w-full">
-      <img
-        src={photo.src}
-        alt={photo.alt}
-        width={saved?.width}
-        height={saved?.height}
-        srcSet={saved?.variants
-          ?.map((variant) => `${variant.src} ${variant.width}w`)
-          .join(', ')}
-        sizes={saved?.variants ? (sizes ?? placement.sizes) : undefined}
-        loading={id === 'home:hero' ? 'eager' : 'lazy'}
-        style={{ objectPosition: photo.crop }}
-        className={`h-full w-full object-cover ${className}`}
+    <div
+      data-custom-crop={saved && saved.revision > 0 ? 'true' : undefined}
+      className="photo-frame relative h-full w-full overflow-hidden bg-surface-image"
+    >
+      <PhotoImage
+        key={photo.src}
+        photo={photo}
+        fallback={placement.src}
+        hero={id === 'home:hero'}
+        className={className}
+        sizes={sizes ?? placement.sizes}
       />
       {editing && editor && saved && (
         <>

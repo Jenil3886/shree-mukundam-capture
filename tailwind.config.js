@@ -4,16 +4,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        ivory: '#F7F3E9',
-        espresso: '#2B2118',
-        'espresso-hover': '#392E25',
-        gold: '#A58549',
-        'gold-ink': '#765A22',
-        'surface-low': '#F4F0E6',
-        'surface-card': '#FEFCF7',
-        'surface-image': '#E6E2D8',
-        'on-muted': '#51443A',
-        outline: '#D5C3B5',
+        ivory: '#FAF8F2',
+        espresso: '#20201E',
+        'espresso-hover': '#353530',
+        gold: '#A27B2C',
+        'gold-ink': '#795B20',
+        'surface-low': '#F2EFE5',
+        'surface-card': '#FFFDF8',
+        'surface-image': '#E9E5DA',
+        'on-muted': '#625F57',
+        outline: '#DCD3BE',
       },
       fontFamily: {
         display: ['Cormorant Garamond', 'serif'],

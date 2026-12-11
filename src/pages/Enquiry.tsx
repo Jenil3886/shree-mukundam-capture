@@ -19,12 +19,12 @@ export default function Enquiry() {
   }
 
   return (
-    <main className="page-shell flex-1 py-10 lg:max-w-[1056px] lg:py-16">
+    <main className="enquiry-page page-shell flex-1 lg:max-w-[1150px]">
       <div className="grid items-start gap-8 lg:grid-cols-12">
         <section className="flex min-w-0 flex-col gap-6 lg:col-span-7 lg:gap-8">
           <div>
             <p className="kicker">Studio Enquiry</p>
-            <h1 className="heading-serif mt-1 text-[32px] leading-tight lg:text-[56px]">
+            <h1 className="heading-serif mt-1 text-balance text-[32px] leading-tight lg:text-[56px]">
               Tell us what you’re planning.
             </h1>
           </div>

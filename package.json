@@ -9,7 +9,8 @@
     "typecheck": "tsc -b --pretty",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:header-hover": "node --test tests/header-hover-regression.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

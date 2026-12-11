@@ -1,153 +1,222 @@
 import { Link } from 'react-router-dom';
-import ButtonLink from '../components/ButtonLink';
 import Photo from '../components/Photo';
-import { collectionPhotoId } from '../data/photoPlacements';
-import { studioContacts } from '../data/contacts';
-import { categories, collections, type Category } from '../data/portfolio';
+import StoryCard from '../components/gallery/StoryCard';
+import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
+import { studioContacts, formatPhone } from '../data/contacts';
+import { categories, collections, stories } from '../data/portfolio';
 
 export default function Home() {
   return (
-    <main className="flex-1">
-      <section className="page-shell grid items-center gap-5 pb-10 pt-6 md:grid-cols-12 md:gap-8 md:py-16">
-        <div className="flex flex-col items-start gap-5 md:col-span-5 md:gap-6">
-          <div className="w-12 border-t border-gold" />
-          <h1 className="heading-serif text-[32px] leading-[1.15] md:text-[56px]">
-            Some moments stay with you.
-          </h1>
-          <p className="kicker">Portrait · Wedding · Travel</p>
-          <p className="max-w-prose text-sm leading-7 text-on-muted md:text-base">
-            Quiet documentary stories crafted like a printed album—preserving
-            natural light, family warmth, and unhurried moments across India.
-          </p>
-          <ButtonLink to="/work">Explore Our Work</ButtonLink>
+    <main className="home-page flex-1">
+      <section
+        className="immersive-hero"
+        aria-label="Shree Capture photography"
+      >
+        <div className="hero-photograph" data-opening="image">
+          <Photo id="home:hero" />
         </div>
-        <figure className="order-first md:order-none md:col-span-7">
-          <div className="aspect-[4/3] overflow-hidden rounded-sm bg-surface-image md:aspect-[3/2]">
-            <Photo id="home:hero" />
+        <div className="hero-shade" aria-hidden="true" />
+        <div className="hero-copy">
+          <p className="light-kicker" data-opening="eyebrow">
+            Shree Capture · Portrait / Wedding / Travel
+          </p>
+          <h1 className="hero-title" data-opening="headline">
+            Some moments
+            <br />
+            <em>stay with you.</em>
+          </h1>
+          <div className="hero-actions" data-opening="actions">
+            <Link className="editorial-link light-link" to="/work">
+              Explore Our Work <span aria-hidden="true">↗</span>
+            </Link>
+            <Link className="light-action" to="/enquiry">
+              Enquire About Your Shoot <span aria-hidden="true">→</span>
+            </Link>
           </div>
-          <figcaption className="mt-3 hidden justify-between gap-4 text-xs text-on-muted md:flex">
-            <span>Morning quiet before the pheras, Ahmedabad</span>
-            <span className="kicker shrink-0">Wedding</span>
+        </div>
+        <p className="hero-caption">
+          Morning quiet before the pheras
+          <br />
+          <span>Ahmedabad, Gujarat</span>
+        </p>
+        <a
+          className="hero-scroll"
+          href="#introduction"
+          aria-label="Discover the studio"
+        >
+          Scroll to discover <span aria-hidden="true">↓</span>
+        </a>
+      </section>
+
+      <section
+        id="introduction"
+        className="page-shell editorial-intro section-space"
+      >
+        <div className="intro-copy" data-reveal>
+          <p className="kicker section-index">01 / A quiet way of seeing</p>
+          <h2 className="editorial-title">
+            Photographs that feel like <em>being there.</em>
+          </h2>
+          <div className="intro-note">
+            <span className="fine-rule" aria-hidden="true" />
+            <p>
+              Natural light. Familiar faces. The little things in between. We
+              make portrait, wedding and travel stories with room for life to
+              unfold.
+            </p>
+          </div>
+        </div>
+        <figure className="intro-photograph" data-reveal>
+          <div className="aspect-[4/5] overflow-hidden">
+            <Photo id={storyCoverId('stone-courtyard-artisan')} />
+          </div>
+          <figcaption>
+            Afternoon shade & a quiet conversation.<span>Ahmedabad</span>
           </figcaption>
         </figure>
       </section>
-      <section className="border-t border-outline">
-        <div className="page-shell py-10 md:py-16">
-          <div className="mb-7 flex items-end justify-between gap-4 md:mb-10">
-            <div>
-              <p className="kicker">Collections</p>
-              <h2 className="heading-serif mt-1 text-3xl md:text-[40px]">
-                Our Work
-              </h2>
-            </div>
-            <Link
-              to="/work"
-              className="shrink-0 border-b border-gold pb-1 text-xs md:text-sm"
-            >
-              View all stories
-            </Link>
-          </div>
-          <div className="grid gap-8 md:grid-cols-12 md:items-start md:gap-8">
-            {categories.map((category) => (
-              <CollectionCard key={category} category={category} />
-            ))}
-          </div>
-        </div>
-      </section>
-      <section id="about" className="border-t border-outline">
-        <div className="page-shell grid gap-8 py-10 md:grid-cols-12 md:py-16">
-          <div className="md:col-span-4">
-            <p className="kicker">The Studio</p>
-            <h2 className="heading-serif mt-1 text-3xl md:text-[40px]">
-              Meet the Team
+
+      <section className="page-shell selected-section section-space">
+        <header className="section-heading" data-reveal>
+          <div>
+            <p className="kicker section-index">02 / Selected stories</p>
+            <h2 className="editorial-title">
+              Life, as it <em>felt.</em>
             </h2>
-            <p className="mt-3 text-sm leading-6 text-on-muted">
-              Two brothers working side by side—one watching the quiet gestures,
-              the other framing the light.
-            </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 md:col-span-8">
-            {studioContacts.map((contact) => (
-              <TeamCard
-                key={contact.id}
-                name={contact.name}
-                focus={contact.focus}
-                description={contact.bio}
-              />
+          <Link className="editorial-link" to="/work">
+            All stories <span aria-hidden="true">↗</span>
+          </Link>
+        </header>
+        <div className="selected-stories">
+          <StoryCard
+            story={stories[1]}
+            frame="wide"
+            className="selected-wedding"
+            headingLevel={3}
+          />
+          <StoryCard
+            story={stories[0]}
+            frame="portrait"
+            className="selected-portrait"
+            headingLevel={3}
+          />
+          <StoryCard
+            story={stories[2]}
+            frame="wide"
+            className="selected-travel"
+            headingLevel={3}
+          />
+        </div>
+      </section>
+
+      <section className="collection-section">
+        <div className="page-shell section-space">
+          <header className="section-heading" data-reveal>
+            <div>
+              <p className="light-kicker section-index">03 / Find your story</p>
+              <h2 className="editorial-title">
+                Different worlds.
+                <br />
+                <em>The same feeling.</em>
+              </h2>
+            </div>
+            <p className="collection-intro">
+              People, places and the moments
+              <br />
+              that make them yours.
+            </p>
+          </header>
+          <div className="collection-grid">
+            {categories.map((category, index) => (
+              <article
+                key={category}
+                className="collection-item group"
+                data-reveal
+              >
+                <div className="collection-frame">
+                  <Photo id={collectionPhotoId(category)} />
+                </div>
+                <div className="collection-caption">
+                  <span className="collection-number">0{index + 1}</span>
+                  <h3>
+                    <Link
+                      to={`/work?category=${category.toLowerCase()}`}
+                      className="collection-link"
+                      aria-label={`${category} photography collection`}
+                    >
+                      {category}
+                      <span aria-hidden="true">↗</span>
+                    </Link>
+                  </h3>
+                </div>
+                <p>{collections[category].description}</p>
+              </article>
             ))}
           </div>
         </div>
       </section>
-      <section className="border-t border-outline">
-        <div className="page-shell py-10 md:py-16">
-          <div className="flex flex-col gap-6 border border-outline bg-surface-low p-6 md:flex-row md:items-center md:justify-between md:px-10 md:py-12">
-            <div>
-              <h2 className="heading-serif text-3xl md:text-[40px]">
-                Tell us what you’re planning.
-              </h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-on-muted">
-                Share your dates, city, or a story you felt drawn to—we’ll reply
-                personally on WhatsApp.
-              </p>
-            </div>
-            <ButtonLink to="/enquiry">Start an Enquiry</ButtonLink>
-          </div>
+
+      <section id="about" className="page-shell team-section section-space">
+        <div data-reveal>
+          <p className="kicker section-index">
+            04 / The people behind Shree Capture
+          </p>
+          <h2 className="editorial-title">
+            Three names.
+            <br />
+            <em>One studio.</em>
+          </h2>
+          <p className="team-intro">
+            Jenil, Darshan and Prince. A three-person photography studio, making
+            portrait, wedding and travel stories across India.
+          </p>
         </div>
+        <div className="team-names" data-reveal>
+          {studioContacts.map((contact, index) => (
+            <article key={contact.id}>
+              <span className="kicker">0{index + 1}</span>
+              <div>
+                <h3>{contact.name}</h3>
+                <a href={`tel:+${contact.phone}`}>
+                  {formatPhone(contact.phone)}
+                </a>
+              </div>
+              <a
+                href={`tel:+${contact.phone}`}
+                className="team-call"
+                aria-label={`Call ${contact.name}`}
+              >
+                ↗
+              </a>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="photographic-enquiry" aria-label="Plan your shoot">
+        <div className="enquiry-photograph">
+          <Photo id={storyCoverId('quiet-monasteries-spiti')} />
+        </div>
+        <div className="enquiry-shade" aria-hidden="true" />
+        <div className="page-shell enquiry-invitation" data-reveal>
+          <p className="light-kicker">Let’s begin a conversation</p>
+          <h2>
+            Every story starts
+            <br />
+            with <em>a moment.</em>
+          </h2>
+          <p>
+            Tell us your dates, your place, your plans.
+            <br />
+            We’ll take it from there.
+          </p>
+          <Link className="light-action" to="/enquiry">
+            Enquire About Your Shoot <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+        <p className="enquiry-image-caption">Spiti Valley, Himachal Pradesh</p>
       </section>
     </main>
-  );
-}
-
-const collectionLayout = {
-  Wedding: { frame: 'aspect-[16/9]', span: 'md:col-span-7' },
-  Portrait: { frame: 'aspect-[3/4]', span: 'md:col-span-5' },
-  Travel: { frame: 'aspect-[3/2] md:aspect-[16/9]', span: 'md:col-span-7' },
-};
-
-function CollectionCard({ category }: { category: Category }) {
-  const { description } = collections[category];
-  const { frame, span } = collectionLayout[category];
-
-  return (
-    <article className={`group relative ${span}`}>
-      <div className={`overflow-hidden rounded-sm bg-surface-image ${frame}`}>
-        <Photo
-          id={collectionPhotoId(category)}
-          className="transition-transform duration-500 group-hover:scale-[1.015]"
-        />
-      </div>
-      <div className="flex items-center justify-between gap-4 border-b border-outline py-4">
-        <h3 className="heading-serif text-2xl transition-colors group-hover:text-gold-ink md:text-[30px]">
-          <Link
-            to={`/work?category=${category.toLowerCase()}`}
-            className="after:absolute after:inset-0"
-            aria-label={`${category} photography collection`}
-          >
-            {category}
-          </Link>
-        </h3>
-        <span className="text-right text-xs text-on-muted">{description}</span>
-      </div>
-    </article>
-  );
-}
-
-function TeamCard({
-  name,
-  focus,
-  description,
-}: {
-  name: string;
-  focus: string;
-  description: string;
-}) {
-  return (
-    <article className="flex flex-col gap-3 border border-outline bg-surface-low p-5">
-      <header className="border-l-2 border-gold pl-3">
-        <h3 className="heading-serif text-xl">{name}</h3>
-        <p className="kicker mt-1">{focus}</p>
-      </header>
-      <p className="text-sm leading-6 text-on-muted">{description}</p>
-    </article>
   );
 }

@@ -19,7 +19,7 @@ export default function PhotoStory() {
   const enquiry = `/enquiry?${new URLSearchParams({ category: story.category, story: story.title })}`;
 
   return (
-    <main className="page-shell flex-1 space-y-8 py-10 lg:space-y-14 lg:py-16">
+    <main className="story-page page-shell flex-1 space-y-8 py-10 lg:space-y-14 lg:py-20">
       <header className="space-y-4">
         <Link
           to={`/work?category=${story.category.toLowerCase()}`}
