@@ -143,10 +143,12 @@ export default function Photo({
   className = '',
   editor = true,
   sizes,
+  priority = false,
 }: {
   id: string;
   className?: string;
   editor?: boolean;
+  priority?: boolean;
   sizes?: string;
 }) {
   const { photos, editing } = useStudio();
@@ -164,7 +166,7 @@ export default function Photo({
         key={photo.src}
         photo={photo}
         fallback={placement.src}
-        hero={id === 'home:hero'}
+        hero={priority || id === 'home:hero'}
         className={className}
         sizes={sizes ?? placement.sizes}
       />

@@ -5,6 +5,8 @@ import {
   postJson,
   type StudioSession,
 } from '../components/studio/api';
+import Photo from '../components/Photo';
+import { storyCoverId } from '../data/photoPlacements';
 import { useStudio } from '../components/studio/studioContext';
 
 function studioAccessUrl(path: '/studio/forgot-password') {
@@ -85,10 +87,17 @@ export default function StudioLogin() {
   }
 
   return (
-    <main className="page-shell flex-1 py-10 md:py-16">
-      <div className="mx-auto max-w-md rounded-sm border border-outline bg-surface-low p-6 md:p-8">
+    <main className="studio-login-page flex-1">
+      <div className="studio-login-photo">
+        <Photo
+          id={storyCoverId('stone-courtyard-artisan')}
+          editor={false}
+          priority
+        />
+      </div>
+      <div className="studio-login-panel">
         <p className="kicker">Portfolio photo editing</p>
-        <h1 className="heading-serif mt-2 text-4xl">Team sign-in</h1>
+        <h1 className="editorial-title">Team sign-in</h1>
         <p className="mt-2 text-sm text-on-muted">
           Use your Shree Capture Studio email and password.
         </p>

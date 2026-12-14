@@ -1,63 +1,85 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import PhotoViewer from '../components/gallery/PhotoViewer';
 import StoryCard from '../components/gallery/StoryCard';
+import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
+import Photo from '../components/Photo';
 import { categories, findCategory, stories } from '../data/portfolio';
 
 export default function OurWork() {
   const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState<number>();
   const active = findCategory(params.get('category'));
   const visible = active
     ? stories.filter((story) => story.category === active)
     : stories;
+  const items = visible.map((story) => ({
+    id: storyCoverId(story.slug),
+    title: story.cardTitle ?? story.title,
+  }));
 
   return (
-    <main className="portfolio-page page-shell flex-1">
-      <div className="mb-8 flex flex-col gap-6 lg:mb-10">
-        <div className="portfolio-heading">
-          <div>
-            <p className="kicker section-index">The collected stories</p>
-            <h1 className="editorial-title">Our Work</h1>
-          </div>
+    <main className="portfolio-page flex-1">
+      <header className="work-masthead">
+        <div className="work-masthead-image"><Photo id={collectionPhotoId(active ?? 'Wedding')} editor={false} priority sizes="100vw" /></div>
+        <div className="work-masthead-shade" aria-hidden="true" />
+        <div className="page-shell">
+          <p className="kicker">The collected stories</p>
+          <h1 className="editorial-title">
+            Our <em>Work</em>
+          </h1>
           <p>
             Portraits, celebrations and places. A collection of moments we keep
             coming back to.
           </p>
         </div>
+      </header>
+      <div className="page-shell">
         <div
+          className="work-filters"
           role="group"
           aria-label="Filter shoots by category"
-          className="flex flex-wrap gap-x-6 border-b border-outline lg:gap-x-8"
         >
           {[undefined, ...categories].map((category) => (
             <button
               key={category ?? 'all'}
               type="button"
               aria-pressed={category === active}
-              onClick={() =>
-                setParams(category ? { category: category.toLowerCase() } : {})
-              }
-              className={`border-b-2 pb-3 text-sm ${category === active ? 'border-gold text-espresso' : 'border-transparent text-on-muted hover:text-espresso'}`}
+              onClick={() => {
+                if (category === active) return;
+                setOpen(undefined);
+                setParams(
+                  category ? { category: category.toLowerCase() } : {},
+                  { preventScrollReset: true },
+                );
+              }}
             >
               {category ?? 'All'}
             </button>
           ))}
+          <span className="work-count" aria-live="polite">
+            {visible.length} stories
+          </span>
+        </div>
+        <div className="work-masonry" key={active ?? 'all'}>
+          {visible.map((story, index) => (
+            <StoryCard
+              key={story.slug}
+              story={story}
+              frame={story.frame}
+              onView={() => setOpen(index)}
+            />
+          ))}
         </div>
       </div>
-      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-8 md:grid-cols-12 md:gap-y-12">
-        {visible.map((story) => (
-          <StoryCard
-            key={story.slug}
-            story={story}
-            frame={story.frame}
-            className={
-              story.frame === 'portrait'
-                ? 'md:col-span-4'
-                : story.frame === 'wide'
-                  ? 'md:col-span-8'
-                  : 'md:col-span-6'
-            }
-          />
-        ))}
-      </div>
+      {open !== undefined && items[open] && (
+        <PhotoViewer
+          key={active ?? 'all'}
+          items={items}
+          start={open}
+          onClose={() => setOpen(undefined)}
+        />
+      )}
     </main>
   );
 }

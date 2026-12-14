@@ -1,54 +1,117 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import ButtonLink from '../components/ButtonLink';
+import Photo from '../components/Photo';
+import PhotoViewer from '../components/gallery/PhotoViewer';
 import StoryGallery from '../components/story/StoryGallery';
-import { stories } from '../data/portfolio';
+import { galleryPhotoId, storyCoverId } from '../data/photoPlacements';
+import { stories, type Story } from '../data/portfolio';
+import NotFound from './NotFound';
 
 export default function PhotoStory() {
   const { slug } = useParams();
   const story = stories.find((item) => item.slug === slug);
+  return story ? (
+    <StoryFeature key={story.slug} story={story} />
+  ) : (
+    <NotFound story />
+  );
+}
 
-  if (!story) {
-    return (
-      <main className="page-shell flex-1 py-12">
-        <h1 className="heading-serif mb-4 text-3xl">Story not found</h1>
-        <ButtonLink to="/work">Back to Our Work</ButtonLink>
-      </main>
-    );
-  }
-
+function StoryFeature({ story }: { story: Story }) {
+  const [open, setOpen] = useState<number>();
+  const title = story.cardTitle ?? story.title;
+  const lead = story.gallery[0];
+  const leadIsCover = lead?.src === story.cover;
+  const cover = {
+    id: lead ? galleryPhotoId(story.slug, lead.id) : storyCoverId(story.slug),
+    title,
+  };
+  const frames = (lead ? story.gallery.slice(1) : []).map((photo) => ({
+      ...photo,
+      id: galleryPhotoId(story.slug, photo.id),
+      title: photo.caption ?? title,
+    }));
+  const index = stories.indexOf(story);
+  const previous = stories[(index - 1 + stories.length) % stories.length];
+  const next = stories[(index + 1) % stories.length];
+  const work = `/work?category=${story.category.toLowerCase()}`;
   const enquiry = `/enquiry?${new URLSearchParams({ category: story.category, story: story.title })}`;
 
   return (
-    <main className="story-page page-shell flex-1 space-y-8 py-10 lg:space-y-14 lg:py-20">
-      <header className="space-y-4">
-        <Link
-          to={`/work?category=${story.category.toLowerCase()}`}
-          className="text-sm text-on-muted hover:text-espresso"
-        >
-          ← Back to Our Work
-        </Link>
-        <p className="kicker">
-          {story.category} · {story.location}
-        </p>
-        <h1 className="heading-serif text-[32px] leading-tight lg:text-[56px]">
-          {story.cardTitle ?? story.title}
-        </h1>
-        <p className="max-w-2xl text-sm leading-7 text-on-muted md:text-base">
-          {story.description}
-        </p>
-      </header>
-      <StoryGallery story={story} />
-      <section className="flex flex-col items-start justify-between gap-4 border-t border-outline pt-6 md:flex-row md:items-center md:pt-12">
-        <div>
-          <h2 className="heading-serif text-3xl md:text-[40px]">
-            Let’s make something meaningful.
-          </h2>
-          <p className="mt-2 text-sm text-on-muted">
-            Tell us about the shoot you have in mind.
-          </p>
+    <main className="story-page flex-1">
+      <header
+        className={`feature-opening ${story.frame === 'portrait' ? 'feature-portrait' : ''}`}
+      >
+        <div className="feature-image">
+          <Photo
+            id={cover.id}
+            sizes="(max-width: 767px) 100vw, 75vw"
+            priority
+          />
+          <button
+            type="button"
+            className="photo-expand"
+            aria-label={`View photograph: ${title}`}
+            onClick={() => setOpen(0)}
+          >
+            ⤢
+          </button>
         </div>
-        <ButtonLink to={enquiry}>Enquire about this story</ButtonLink>
+        <div className="feature-heading">
+          <Link className="text-action" to={work}>
+            ← Back to Our Work
+          </Link>
+          <p className="kicker">
+            {story.category} · {story.location}
+          </p>
+          <h1 className="editorial-title">{title}</h1>
+          <p>{story.description}</p>
+          {leadIsCover && lead.caption && (
+            <p className="feature-caption">{lead.caption}</p>
+          )}
+        </div>
+      </header>
+      {frames.length > 0 && (
+        <StoryGallery
+          frames={frames}
+          onView={(photoIndex) => setOpen(photoIndex + 1)}
+        />
+      )}
+      <section className="story-inquiry page-shell">
+        <div>
+          <h2 className="editorial-title">
+            Let’s make something <em>meaningful.</em>
+          </h2>
+          <p>Tell us about the shoot you have in mind.</p>
+        </div>
+        <Link className="primary-action" to={enquiry}>
+          Enquire about this story <span aria-hidden="true">↗</span>
+        </Link>
       </section>
+      <nav className="story-pagination page-shell" aria-label="More stories">
+        {[previous, next].map((item, position) => (
+          <Link key={item.slug} to={`/story/${item.slug}`}>
+            <div className="story-neighbor-photo">
+              <Photo
+                id={storyCoverId(item.slug)}
+                editor={false}
+                sizes="(max-width: 767px) 45vw, 28vw"
+              />
+            </div>
+            <span className="kicker">
+              {position ? 'Next story →' : '← Previous story'}
+            </span>
+            <strong>{item.cardTitle ?? item.title}</strong>
+          </Link>
+        ))}
+      </nav>
+      {open !== undefined && (
+        <PhotoViewer
+          items={[cover, ...frames]}
+          start={open}
+          onClose={() => setOpen(undefined)}
+        />
+      )}
     </main>
   );
 }

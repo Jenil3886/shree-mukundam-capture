@@ -6,6 +6,7 @@ export default function PageEffects() {
   const location = useLocation();
   const navigation = useNavigationType();
   const positions = useRef(new Map<string, number>());
+  const previousPath = useRef<string>(undefined);
   useLayoutEffect(() => {
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
@@ -17,6 +18,8 @@ export default function PageEffects() {
     const preserveInitialBrowserPosition =
       navigation === 'POP' && !restoring && !location.hash;
     const persistedScrollKey = `public-scroll:${location.pathname}${location.search}`;
+    const samePage = previousPath.current === location.pathname;
+    previousPath.current = location.pathname;
     const target =
       location.hash && document.getElementById(location.hash.slice(1));
     if (target) target.scrollIntoView();
@@ -32,7 +35,7 @@ export default function PageEffects() {
       } catch {
         // Browser storage may be unavailable; leave its initial position alone.
       }
-    } else
+    } else if (!samePage || navigation === 'POP')
       window.scrollTo({
         top:
           navigation === 'POP' ? (positions.current.get(location.key) ?? 0) : 0,
@@ -112,7 +115,7 @@ export default function PageEffects() {
                 ),
               );
           });
-        } else
+        } else if (!samePage)
           reveal(
             main.querySelector('header') ?? main.firstElementChild ?? main,
           );

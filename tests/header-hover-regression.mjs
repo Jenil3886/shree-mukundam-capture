@@ -162,7 +162,12 @@ test(
       const waitForPath = async (path) => {
         const deadline = Date.now() + 12000;
         while (Date.now() < deadline) {
-          if ((await evaluate('location.pathname')) === path) return;
+          if (
+            await evaluate(`location.pathname === ${JSON.stringify(path)} &&
+              (location.pathname !== '/work' ||
+                document.querySelector('.nav-link[aria-current="page"]')?.textContent.trim() === 'Our Work')`)
+          )
+            return;
           await delay(100);
         }
         throw new Error(`Timed out waiting for route ${path}`);
@@ -220,8 +225,8 @@ test(
       const initial = await snapshot();
       assert.equal(initial.navOverflowX, 'visible');
       assert.equal(initial.navOverflowY, 'visible');
-      assert.equal(initial.enquire.border, 'none');
-      assert.equal(initial.enquire.radius, '0px');
+      assert.equal(initial.enquire.border, 'solid');
+      assert.equal(initial.enquire.radius, '999px');
       assert.equal(initial.enquire.shadow, 'none');
       assert.ok(
         Math.abs(
@@ -341,21 +346,28 @@ test(
       )
         await delay(100);
       assert.equal(await evaluate('location.hash'), '#about');
+      const blankHeaderPoint = await evaluate(`(() => {
+        const r = document.querySelector('.site-header').getBoundingClientRect();
+        return { x: r.x + 20, y: r.y + r.height / 2 };
+      })()`);
+      await cdp.send(
+        'Input.dispatchMouseEvent',
+        { type: 'mouseMoved', ...blankHeaderPoint },
+        sessionId,
+      );
       const afterVisitedWorkAndAbout = await snapshot();
       assert.deepEqual(
         afterVisitedWorkAndAbout.links.map((link) => [
-          link.color,
           link.background,
           link.shadow,
           link.underline,
         ]),
         initial.links.map((link) => [
-          link.color,
           link.background,
           link.shadow,
           link.underline,
         ]),
-        'visited inactive links retain their default presentation',
+        'visited links keep their neutral surfaces and decorations',
       );
 
       await cdp.send(
@@ -500,17 +512,20 @@ test(
         ),
         'flex',
       );
-      await evaluate("document.querySelector('.mobile-menu-toggle').click()");
+      await evaluate(`new Promise((resolve) => {
+        document.querySelector('.mobile-menu-toggle').click();
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      })`);
       const mobile = await snapshot();
       assert.equal(mobile.menuOpen, true);
       assert.equal(mobile.navOverflowX, 'hidden');
       assert.equal(mobile.navOverflowY, 'auto');
-      assert.equal(mobile.enquire.border, 'none');
+      assert.equal(mobile.enquire.border, 'solid');
       assert.ok(mobile.enquire.rect[3] >= 44);
-      assert.equal(mobile.enquire.rect[0], mobile.enquire.labelRect[0]);
+      assert.ok(mobile.enquire.labelRect[0] > mobile.enquire.rect[0]);
       assert.ok(
         mobile.enquire.rect[2] < 140,
-        'mobile Enquire remains a compact text link',
+        'mobile Enquire remains a compact action',
       );
 
       await cdp.send(

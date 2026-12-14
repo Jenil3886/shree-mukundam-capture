@@ -3,47 +3,51 @@ import { storyCoverId } from '../../data/photoPlacements';
 import type { Story } from '../../data/portfolio';
 import Photo from '../Photo';
 
-const frames = {
-  portrait: 'aspect-[3/4]',
-  wide: 'aspect-[16/10]',
-  landscape: 'aspect-[3/2]',
-  standard: 'aspect-[4/3]',
-};
-
-type StoryCardProps = {
+type Props = {
   story: Story;
-  frame: keyof typeof frames;
-  className?: string;
+  frame: Story['frame'];
   headingLevel?: 2 | 3;
+  onView?: () => void;
 };
 
 export default function StoryCard({
   story,
   frame,
-  className,
   headingLevel = 2,
-}: StoryCardProps) {
+  onView,
+}: Props) {
   const Heading = `h${headingLevel}` as const;
+  const title = story.cardTitle ?? story.title;
   return (
-    <article
-      data-reveal
-      className={`story-card group relative ${className ?? ''}`}
-    >
-      <div
-        className={`overflow-hidden rounded-sm bg-surface-image ${frames[frame]}`}
-      >
+    <article className={`story-card frame-${frame}`} data-reveal>
+      <div className="story-card-photo">
         <Photo id={storyCoverId(story.slug)} />
-      </div>
-      <div className="flex items-baseline justify-between gap-3 border-b border-outline py-3">
-        <Heading className="heading-serif text-2xl leading-tight group-hover:text-gold-ink md:text-[30px]">
-          <Link
-            to={`/story/${story.slug}`}
-            className="after:absolute after:inset-0"
+        {onView && (
+          <button
+            className="photo-expand"
+            type="button"
+            onClick={onView}
+            aria-label={`View photograph: ${title}`}
           >
-            {story.cardTitle ?? story.title}
-          </Link>
+            ⤢
+          </button>
+        )}
+      </div>
+      <div className="story-card-copy">
+        <p className="kicker">
+          {story.category} · {story.location}
+        </p>
+        <Heading>
+          <Link to={`/story/${story.slug}`}>{title}</Link>
         </Heading>
-        <span className="kicker shrink-0">{story.category}</span>
+        <p>{story.description}</p>
+        <Link
+          className="text-action"
+          to={`/story/${story.slug}`}
+          aria-label={`Read story: ${title}`}
+        >
+          View story <span aria-hidden="true">↗</span>
+        </Link>
       </div>
     </article>
   );

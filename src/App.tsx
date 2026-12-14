@@ -10,26 +10,38 @@ import StudioLogin from './pages/StudioLogin';
 import StudioToolbar from './components/studio/StudioToolbar';
 import StudioProvider from './components/studio/StudioProvider';
 import Enquiry from './pages/Enquiry';
+import ConceptPreview from './pages/ConceptPreview';
+import About from './pages/About';
+
+if (import.meta.env.DEV) {
+  void import('./pages/concept-previews.css');
+}
 
 export default function App() {
   const { pathname } = useLocation();
+  const isConceptPreview = import.meta.env.DEV && pathname.startsWith('/__concepts/');
   return (
     <StudioProvider>
       <div
-        className={`public-workspace flex min-h-screen flex-col ${pathname === '/' ? 'is-home' : ''}`}
+        className={`public-workspace flex min-h-screen flex-col ${pathname === '/' ? 'is-home' : ''} ${isConceptPreview ? 'is-concept-preview' : ''}`}
       >
-        <SiteHeader />
-        <StudioToolbar />
+        {!isConceptPreview && <SiteHeader />}
+        {!isConceptPreview && <StudioToolbar />}
         <Routes>
           <Route path="/" element={<Home />} />
+          {import.meta.env.DEV && (
+            <Route path="/__concepts/:conceptId" element={<ConceptPreview />} />
+          )}
           <Route path="/work" element={<OurWork />} />
+          <Route path="/stories" element={<OurWork />} />
+          <Route path="/about" element={<About />} />
           <Route path="/story/:slug" element={<PhotoStory />} />
           <Route path="/enquiry" element={<Enquiry />} />
           <Route path="/studio/login" element={<StudioLogin />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
-        <PageEffects />
-        <SiteFooter />
+        {!isConceptPreview && <PageEffects />}
+        {!isConceptPreview && <SiteFooter />}
       </div>
     </StudioProvider>
   );
