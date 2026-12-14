@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   studioApi,
   postJson,
@@ -7,7 +7,7 @@ import {
 } from '../components/studio/api';
 import { useStudio } from '../components/studio/studioContext';
 
-function studioAccessUrl(path: '/studio/setup' | '/studio/forgot-password') {
+function studioAccessUrl(path: '/studio/forgot-password') {
   const configured =
     import.meta.env.VITE_STUDIO_URL ||
     (import.meta.env.DEV ? 'http://localhost:5181' : '');
@@ -33,10 +33,11 @@ function studioAccessUrl(path: '/studio/setup' | '/studio/forgot-password') {
 
 export default function StudioLogin() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const signingIn = !params.has('switch');
   const { authenticated, setSession, setEditing } = useStudio();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const setup = studioAccessUrl('/studio/setup');
   const reset = studioAccessUrl('/studio/forgot-password');
 
   function openPortfolio() {
@@ -59,8 +60,13 @@ export default function StudioLogin() {
           password: values.get('password'),
         }),
       );
-      if (!session.authenticated || session.role !== 'owner')
-        throw new Error('Sign in with the Studio Owner account.');
+      if (
+        !session.authenticated ||
+        !['owner', 'portfolio-editor'].includes(session.role)
+      )
+        throw new Error(
+          'This account does not have portfolio editing permission.',
+        );
       setSession(session);
       openPortfolio();
     } catch (cause) {
@@ -82,11 +88,11 @@ export default function StudioLogin() {
     <main className="page-shell flex-1 py-10 md:py-16">
       <div className="mx-auto max-w-md rounded-sm border border-outline bg-surface-low p-6 md:p-8">
         <p className="kicker">Portfolio photo editing</p>
-        <h1 className="heading-serif mt-2 text-4xl">Owner sign-in</h1>
+        <h1 className="heading-serif mt-2 text-4xl">Team sign-in</h1>
         <p className="mt-2 text-sm text-on-muted">
           Use your Shree Capture Studio email and password.
         </p>
-        {authenticated ? (
+        {authenticated && signingIn ? (
           <button
             type="button"
             className="primary-action mt-6"
@@ -132,17 +138,16 @@ export default function StudioLogin() {
             )}
           </form>
         )}
-        {setup && reset && !authenticated && (
+        {authenticated && signingIn && (
+          <Link className="mt-5 block underline" to="?switch=1">
+            Switch account
+          </Link>
+        )}
+        {reset && !authenticated && (
           <nav
             aria-label="Account access"
             className="mt-5 flex flex-wrap justify-between gap-3 text-sm"
           >
-            <a
-              className="underline decoration-gold underline-offset-4"
-              href={setup}
-            >
-              First-time setup
-            </a>
             <a
               className="underline decoration-gold underline-offset-4"
               href={reset}

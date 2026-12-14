@@ -6,7 +6,15 @@ import {
   type ReactNode,
 } from 'react';
 import type { SavedPhoto } from '../../data/photoPlacements';
-import { StudioApiError, studioApi, type StudioSession } from './api';
+import {
+  announceSessionChange,
+  listenForSessionChange,
+  sessionChangeKey,
+  sessionCheckEvent,
+  StudioApiError,
+  studioApi,
+  type StudioSession,
+} from './api';
 import { StudioContext, type StudioState } from './studioContext';
 
 export default function StudioProvider({ children }: { children: ReactNode }) {
@@ -18,11 +26,24 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
   );
   const sessionRequest = useRef<AbortController | null>(null);
 
-  const updateSession = useCallback((value: StudioSession | null) => {
-    sessionRequest.current?.abort();
+  const identity = useRef<string | null>(null);
+  const applySession = useCallback((value: StudioSession | null) => {
+    const next = value ? value.email + ':' + value.role : null;
+    if (!value || (identity.current && identity.current !== next))
+      setEditing(false);
+    identity.current = next;
     setSession(value);
-    if (!value) setEditing(false);
   }, []);
+
+  const updateSession = useCallback(
+    (value: StudioSession | null) => {
+      sessionRequest.current?.abort();
+      sessionRequest.current = null;
+      applySession(value);
+      announceSessionChange();
+    },
+    [applySession],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,7 +66,8 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    function check() {
+    function check(force = false) {
+      if (sessionRequest.current && !force) return;
       sessionRequest.current?.abort();
       const controller = new AbortController();
       sessionRequest.current = controller;
@@ -55,8 +77,11 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
       })
         .then((result) => {
           if (!controller.signal.aborted)
-            updateSession(
-              result.authenticated && result.role === 'owner' ? result : null,
+            applySession(
+              result.authenticated &&
+                (result.role === 'owner' || result.role === 'portfolio-editor')
+                ? result
+                : null,
             );
         })
         .catch((error) => {
@@ -65,45 +90,56 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
             error instanceof StudioApiError &&
             (error.status === 401 || error.status === 403)
           )
-            updateSession(null);
+            applySession(null);
         })
-        .finally(() => window.clearTimeout(timeout));
+        .finally(() => {
+          window.clearTimeout(timeout);
+          if (sessionRequest.current === controller)
+            sessionRequest.current = null;
+        });
     }
+    const recheck = () => check(true);
+    const storage = (event: StorageEvent) => {
+      if (event.key === sessionChangeKey) recheck();
+    };
     check();
-    window.addEventListener('focus', check);
-    const poll = authenticated ? window.setInterval(check, 30_000) : undefined;
+    window.addEventListener('focus', recheck);
+    window.addEventListener('storage', storage);
+    window.addEventListener(sessionCheckEvent, recheck);
+    document.addEventListener('visibilitychange', recheck);
+    const poll = window.setInterval(check, 2_000);
     return () => {
       sessionRequest.current?.abort();
-      window.removeEventListener('focus', check);
+      sessionRequest.current = null;
+      window.removeEventListener('focus', recheck);
+      window.removeEventListener('storage', storage);
+      window.removeEventListener(sessionCheckEvent, recheck);
+      document.removeEventListener('visibilitychange', recheck);
       window.clearInterval(poll);
     };
-  }, [authenticated, updateSession]);
+  }, [applySession]);
 
   const expiresAt = session?.expiresAt;
   useEffect(() => {
     if (!expiresAt) return;
+    const check = () => window.dispatchEvent(new Event(sessionCheckEvent));
     const timer = window.setTimeout(
-      () => updateSession(null),
+      check,
       Math.max(0, Date.parse(expiresAt) - Date.now()),
     );
-    return () => window.clearTimeout(timer);
-  }, [expiresAt, updateSession]);
+    const unsubscribe = listenForSessionChange(check);
+    return () => {
+      window.clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [expiresAt]);
 
   async function savePhoto(id: string, data: FormData) {
-    try {
-      const saved = await studioApi<SavedPhoto>(
-        `/photos/${encodeURIComponent(id)}`,
-        { method: 'PUT', body: data },
-      );
-      setPhotos((previous) => ({ ...previous, [id]: saved }));
-    } catch (error) {
-      if (
-        error instanceof StudioApiError &&
-        (error.status === 401 || error.status === 403)
-      )
-        updateSession(null);
-      throw error;
-    }
+    const saved = await studioApi<SavedPhoto>(
+      `/photos/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: data },
+    );
+    setPhotos((previous) => ({ ...previous, [id]: saved }));
   }
 
   return (

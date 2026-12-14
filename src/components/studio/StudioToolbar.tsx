@@ -22,6 +22,30 @@ export default function StudioToolbar() {
     }
   }
 
+  async function signOutAll() {
+    const currentPassword = window.prompt(
+      'Enter your current password to sign out all devices.',
+    );
+    if (!currentPassword) return;
+    setBusy(true);
+    setError('');
+    try {
+      await studioApi(
+        '/studio/sessions/revoke-all',
+        postJson({ currentPassword }),
+      );
+      setSession(null);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Could not sign out all devices.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <aside
       aria-label="Studio controls"
@@ -49,6 +73,14 @@ export default function StudioToolbar() {
             className="underline decoration-gold underline-offset-4"
           >
             Sign out
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={signOutAll}
+            className="underline decoration-gold underline-offset-4"
+          >
+            Sign out all devices
           </button>
         </div>
         {error && (
