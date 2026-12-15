@@ -93,11 +93,9 @@ export default function EnquiryForm({
                   value={value}
                   checked={value === category}
                   onChange={() => onCategoryChange(value)}
-                  className="peer sr-only"
+                  className="sr-only"
                 />
-                <span className="block rounded-sm border border-outline bg-surface-card py-3 text-center text-sm hover:border-gold peer-checked:border-espresso peer-checked:bg-espresso peer-checked:text-ivory peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
-                  {value}
-                </span>
+                <span className="shoot-type-option">{value}</span>
               </label>
             ))}
           </div>
@@ -165,7 +163,7 @@ export default function EnquiryForm({
         </label>
       </section>
       <section
-        className="form-chapter"
+        className="form-chapter contact-preference"
         aria-labelledby="contact-preference-heading"
       >
         <h2 id="contact-preference-heading">Your studio contact</h2>
@@ -173,37 +171,40 @@ export default function EnquiryForm({
           <legend className="mb-2 text-xs font-medium">
             Send WhatsApp message to
           </legend>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="recipient-options">
             {studioContacts.map((contact) => (
-              <label key={contact.id} className="cursor-pointer">
+              <label key={contact.id} className="recipient-option">
                 <input
                   type="radio"
                   name="recipient"
                   checked={recipient.id === contact.id}
                   onChange={() => setRecipient(contact)}
-                  className="peer sr-only"
+                  className="sr-only"
                 />
-                <span className="flex h-full flex-col gap-1 rounded-sm border border-outline bg-surface-card p-4 hover:border-gold peer-checked:border-espresso peer-checked:bg-surface-low peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
-                  <span className="heading-serif text-2xl">{contact.name}</span>
-                  <span className="text-xs text-on-muted">
+                <span className="recipient-card">
+                  <span className="recipient-name">{contact.name}</span>
+                  <span className="recipient-phone">
                     {formatPhone(contact.phone)}
                   </span>
+                  <span className="recipient-check" aria-hidden="true" />
                 </span>
               </label>
             ))}
           </div>
         </fieldset>
         <div className="message-draft">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="whatsapp-message" className="kicker">
+          <div className="message-draft-header">
+            <label htmlFor="whatsapp-message" className="message-draft-label">
               Your WhatsApp message
             </label>
-            <span className="text-xs text-on-muted">To: {recipient.name}</span>
+            <span className="message-draft-recipient">
+              To: {recipient.name}
+            </span>
           </div>
           <textarea
             id="whatsapp-message"
             className="field resize-y text-sm"
-            rows={5}
+            rows={4}
             value={message}
             onChange={(event) => setEdit({ draft, text: event.target.value })}
           />

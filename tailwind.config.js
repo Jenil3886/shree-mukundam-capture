@@ -12,7 +12,7 @@ export default {
         'surface-low': '#EEECE6',
         'surface-card': '#FBFAF7',
         'surface-image': '#D9D6D0',
-        'on-muted': '#777672',
+        'on-muted': 'var(--muted)',
         outline: '#D9D6D0',
       },
       fontFamily: {
