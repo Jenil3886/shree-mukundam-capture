@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 
-const siteUrl = process.env.PUBLIC_SITE_URL ?? 'http://localhost:5176';
+const siteUrl = process.env.PUBLIC_SITE_URL ?? 'http://localhost:5175';
 const chromeCandidates = [
   process.env.CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -146,348 +146,136 @@ test(
         if (exceptionDetails) throw new Error(exceptionDetails.text);
         return result.value;
       };
-      const waitForHeader = async () => {
-        const deadline = Date.now() + 12000;
+      async function waitFor(condition, description) {
+        const deadline = Date.now() + 8000;
         while (Date.now() < deadline) {
-          if (
-            await evaluate(
-              "Boolean(document.querySelector('.header-navigation .header-enquire'))",
-            )
-          )
-            return;
-          await delay(100);
+          if (await evaluate(condition)) return;
+          await delay(80);
         }
-        throw new Error('Header did not render');
-      };
-      const waitForPath = async (path) => {
-        const deadline = Date.now() + 12000;
-        while (Date.now() < deadline) {
-          if (
-            await evaluate(`location.pathname === ${JSON.stringify(path)} &&
-              (location.pathname !== '/work' ||
-                document.querySelector('.nav-link[aria-current="page"]')?.textContent.trim() === 'Our Work')`)
-          )
-            return;
-          await delay(100);
-        }
-        throw new Error(`Timed out waiting for route ${path}`);
-      };
+        throw new Error('Timed out waiting for ' + description);
+      }
+
       const snapshot = () =>
         evaluate(`(() => {
-          const nav = document.querySelector('.header-navigation');
-          const enquire = nav.querySelector('.header-enquire');
-          const label = enquire.querySelector('.header-enquire-label');
-          const arrow = enquire.querySelector('.header-enquire-arrow');
-          const rect = (element) => {
-            const { x, y, width, height } = element.getBoundingClientRect();
-            return [x, y, width, height];
-          };
-          const navStyle = getComputedStyle(nav);
-          const underline = getComputedStyle(label, '::after');
-          const arrowTransform = new DOMMatrixReadOnly(getComputedStyle(arrow).transform);
-          return {
-            path: location.pathname,
-            navRect: rect(nav),
-            navOverflowX: navStyle.overflowX,
-            navOverflowY: navStyle.overflowY,
-            navScroll: [nav.scrollWidth, nav.clientWidth, nav.scrollHeight, nav.clientHeight],
-            links: [...nav.children].map((link) => ({
-              label: link.textContent.trim(),
-              rect: rect(link),
-              color: getComputedStyle(link).color,
-              background: getComputedStyle(link).backgroundColor,
-              shadow: getComputedStyle(link).boxShadow,
-              underline: link.querySelector('.header-enquire-label')
-                ? getComputedStyle(link.querySelector('.header-enquire-label'), '::after').backgroundColor
-                : null,
-            })),
-            enquire: {
-              rect: rect(enquire),
-              labelRect: rect(label),
-              arrowRect: rect(arrow),
-              underlineWidth: Number.parseFloat(underline.width),
-              underlinePosition: underline.position,
-              underlineColor: underline.backgroundColor,
-              arrowTranslation: [arrowTransform.m41, arrowTransform.m42],
-              background: getComputedStyle(enquire).backgroundColor,
-              border: getComputedStyle(enquire).borderStyle,
-              radius: getComputedStyle(enquire).borderRadius,
-              shadow: getComputedStyle(enquire).boxShadow,
-              outline: getComputedStyle(enquire).outlineStyle,
-              outlineWidth: getComputedStyle(enquire).outlineWidth,
-            },
-            menuOpen: nav.classList.contains('is-open'),
-          };
-        })()`);
+        const groups = [...document.querySelectorAll('.site-header nav')]
+          .filter((group) => group.getClientRects().length);
+        const rect = (element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return [x, y, width, height];
+        };
+        return groups.map((group) => ({
+          rect: rect(group),
+          overflow: [getComputedStyle(group).overflowX, getComputedStyle(group).overflowY],
+          scroll: [group.scrollWidth, group.clientWidth, group.scrollHeight, group.clientHeight],
+          links: [...group.querySelectorAll('a')].filter((link) => link.getClientRects().length)
+            .map((link) => ({ label: link.textContent.trim(), rect: rect(link) })),
+        }));
+      })()`);
 
-      await waitForHeader();
-      await evaluate('document.fonts.ready.then(() => true)');
-      const initial = await snapshot();
-      assert.equal(initial.navOverflowX, 'visible');
-      assert.equal(initial.navOverflowY, 'visible');
-      assert.equal(initial.enquire.border, 'solid');
-      assert.equal(initial.enquire.radius, '999px');
-      assert.equal(initial.enquire.shadow, 'none');
-      assert.ok(
-        Math.abs(
-          initial.enquire.underlineWidth - initial.enquire.labelRect[2],
-        ) < 1.5,
-      );
-      assert.equal(initial.enquire.underlinePosition, 'absolute');
-      assert.ok(
-        initial.enquire.arrowRect[2] > 0,
-        'arrow reserves inline space beside the label',
-      );
-
-      for (const linkIndex of [0, 1, 2, 1, 0, 2]) {
-        const point = await evaluate(`(() => {
-          const r = document.querySelector('.header-navigation').children[${linkIndex}].getBoundingClientRect();
-          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        })()`);
+      async function move(x, y) {
         await cdp.send(
           'Input.dispatchMouseEvent',
-          { type: 'mouseMoved', ...point },
+          { type: 'mouseMoved', x, y },
           sessionId,
-        );
-        await delay(220);
-        const hovered = await snapshot();
-        assert.deepEqual(
-          hovered.navRect,
-          initial.navRect,
-          'nav bounds stay fixed on hover',
-        );
-        assert.deepEqual(
-          hovered.links.map((link) => link.rect),
-          initial.links.map((link) => link.rect),
-        );
-        assert.equal(
-          hovered.navOverflowX,
-          'visible',
-          'hover must not expose a horizontal scrollbar',
-        );
-        assert.equal(
-          hovered.navOverflowY,
-          'visible',
-          'desktop navigation is not a scroll container',
-        );
-        assert.ok(Math.abs(hovered.enquire.arrowTranslation[0]) <= 2);
-        assert.ok(Math.abs(hovered.enquire.arrowTranslation[1]) <= 2);
-        if (linkIndex === 2) {
-          assert.deepEqual(hovered.enquire.arrowTranslation, [2, -1]);
-          assert.notEqual(
-            hovered.enquire.underlineColor,
-            initial.enquire.underlineColor,
-          );
-        }
-        const emptyPoint = await evaluate(`(() => {
-          const r = document.querySelector('.site-header').getBoundingClientRect();
-          return { x: r.x + 40, y: r.y + r.height / 2 };
-        })()`);
-        await cdp.send(
-          'Input.dispatchMouseEvent',
-          { type: 'mouseMoved', ...emptyPoint },
-          sessionId,
-        );
-        const betweenLinks = await snapshot();
-        assert.deepEqual(betweenLinks.navRect, initial.navRect);
-        assert.deepEqual(
-          betweenLinks.links.map((link) => link.rect),
-          initial.links.map((link) => link.rect),
         );
       }
 
-      const emptyHeaderPoint = await evaluate(`(() => {
-        const r = document.querySelector('.site-header').getBoundingClientRect();
-        return { x: r.x + 40, y: r.y + r.height / 2 };
-      })()`);
-      await cdp.send(
-        'Input.dispatchMouseEvent',
-        { type: 'mouseMoved', ...emptyHeaderPoint },
-        sessionId,
-      );
-      await delay(220);
-      const outside = await snapshot();
-      assert.deepEqual(outside.navRect, initial.navRect);
+      async function key(name, code) {
+        for (const type of ['keyDown', 'keyUp']) {
+          await cdp.send(
+            'Input.dispatchKeyEvent',
+            {
+              type,
+              key: name,
+              code: name,
+              windowsVirtualKeyCode: code,
+            },
+            sessionId,
+          );
+        }
+      }
 
-      const activateLink = async (linkIndex) => {
-        const point = await evaluate(`(() => {
-          const r = document.querySelector('.header-navigation').children[${linkIndex}].getBoundingClientRect();
-          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        })()`);
-        await cdp.send(
-          'Input.dispatchMouseEvent',
-          { type: 'mouseMoved', ...point },
-          sessionId,
-        );
-        await cdp.send(
-          'Input.dispatchMouseEvent',
-          { type: 'mousePressed', ...point, button: 'left', clickCount: 1 },
-          sessionId,
-        );
-        await cdp.send(
-          'Input.dispatchMouseEvent',
-          { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 },
-          sessionId,
-        );
-      };
-      await activateLink(0);
-      await waitForPath('/work');
-      assert.equal(
-        await evaluate(
-          "document.querySelector('.nav-link[aria-current=page]')?.textContent.trim()",
-        ),
-        'Our Work',
+      await waitFor(
+        'Boolean(document.querySelector(\'.site-header a[href="/enquiry"]\'))',
+        'desktop navigation',
       );
-      await activateLink(1);
-      const aboutDeadline = Date.now() + 5000;
-      while (
-        Date.now() < aboutDeadline &&
-        !(await evaluate('location.hash === "#about"'))
-      )
-        await delay(100);
-      assert.equal(await evaluate('location.hash'), '#about');
-      const blankHeaderPoint = await evaluate(`(() => {
-        const r = document.querySelector('.site-header').getBoundingClientRect();
-        return { x: r.x + 20, y: r.y + r.height / 2 };
-      })()`);
-      await cdp.send(
-        'Input.dispatchMouseEvent',
-        { type: 'mouseMoved', ...blankHeaderPoint },
-        sessionId,
+      await evaluate('document.fonts.ready.then(() => true)');
+      const desktop = await snapshot();
+      const names = desktop.map((group) =>
+        group.links.map((link) => link.label),
       );
-      const afterVisitedWorkAndAbout = await snapshot();
-      assert.deepEqual(
-        afterVisitedWorkAndAbout.links.map((link) => [
-          link.background,
-          link.shadow,
-          link.underline,
-        ]),
-        initial.links.map((link) => [
-          link.background,
-          link.shadow,
-          link.underline,
-        ]),
-        'visited links keep their neutral surfaces and decorations',
-      );
+      assert.deepEqual(names, [
+        ['Home', 'Portfolio'],
+        ['About', 'Stories', 'Contact'],
+      ]);
+      for (const group of desktop) {
+        assert.deepEqual(group.overflow, ['visible', 'visible']);
+        assert.ok(group.scroll[0] <= group.scroll[1] + 1);
+        assert.ok(group.scroll[2] <= group.scroll[3] + 1);
+      }
+      const links = desktop.flatMap((group) => group.links);
+      for (const index of [1, 4, 2, 3, 0, 4]) {
+        const [x, y, width, height] = links[index].rect;
+        await move(x + width / 2, y + height / 2);
+        await waitFor(
+          `document.querySelector('.site-header nav a:hover')?.textContent.trim() === ${JSON.stringify(links[index].label)}`,
+          links[index].label + ' hover',
+        );
+        assert.deepEqual(
+          await snapshot(),
+          desktop,
+          'Hover must leave navigation bounds and overflow unchanged',
+        );
+      }
 
-      await cdp.send(
-        'Runtime.evaluate',
-        {
-          expression: 'document.body.focus()',
-        },
-        sessionId,
-      );
-      for (let step = 0; step < 8; step += 1) {
+      const [x, y, width, height] = links[1].rect;
+      await move(x + width / 2, y + height / 2);
+      for (const type of ['mousePressed', 'mouseReleased']) {
         await cdp.send(
-          'Input.dispatchKeyEvent',
+          'Input.dispatchMouseEvent',
           {
-            type: 'keyDown',
-            key: 'Tab',
-            code: 'Tab',
-            windowsVirtualKeyCode: 9,
+            type,
+            x: x + width / 2,
+            y: y + height / 2,
+            button: 'left',
+            clickCount: 1,
           },
           sessionId,
         );
-        await cdp.send(
-          'Input.dispatchKeyEvent',
-          { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
-          sessionId,
-        );
-        if (await evaluate("document.activeElement.matches('.header-enquire')"))
+      }
+      await waitFor(
+        "location.pathname === '/work' && document.querySelector('.site-header a[aria-current=page]')?.textContent.trim() === 'Portfolio'",
+        'active Portfolio route',
+      );
+      await cdp.send('Page.reload', {}, sessionId);
+      await waitFor(
+        "document.querySelector('.site-header a[aria-current=page]')?.textContent.trim() === 'Portfolio'",
+        'Portfolio navigation after reload',
+      );
+      await evaluate('document.fonts.ready.then(() => true)');
+      for (let step = 0; step < 9; step += 1) {
+        await key('Tab', 9);
+        if (
+          await evaluate(
+            'document.activeElement.matches(\'.site-header a[href="/enquiry"]\')',
+          )
+        )
           break;
       }
-      const focused = await snapshot();
       assert.ok(
         await evaluate(
-          "document.activeElement.matches('.header-enquire:focus-visible')",
+          'document.activeElement.matches(\'.site-header a[href="/enquiry"]:focus-visible\')',
         ),
       );
-      assert.notEqual(focused.enquire.outline, 'none');
-      assert.equal(focused.enquire.rect[2], initial.enquire.rect[2]);
-      await cdp.send(
-        'Input.dispatchKeyEvent',
-        {
-          type: 'keyDown',
-          key: 'Enter',
-          code: 'Enter',
-          windowsVirtualKeyCode: 13,
-        },
-        sessionId,
+      assert.notEqual(
+        await evaluate('getComputedStyle(document.activeElement).outlineStyle'),
+        'none',
       );
-      await cdp.send(
-        'Input.dispatchKeyEvent',
-        {
-          type: 'keyUp',
-          key: 'Enter',
-          code: 'Enter',
-          windowsVirtualKeyCode: 13,
-        },
-        sessionId,
+      await key('Enter', 13);
+      await waitFor(
+        "location.pathname === '/enquiry' && document.querySelector('.site-header a[aria-current=page]')?.textContent.trim() === 'Contact'",
+        'keyboard navigation to Contact',
       );
-      await delay(100);
-      assert.equal(await evaluate('location.pathname'), '/enquiry');
-      assert.equal(
-        await evaluate(
-          "document.querySelector('.header-enquire').getAttribute('aria-current')",
-        ),
-        'page',
-      );
-
-      await cdp.send('Page.navigate', { url: `${siteOrigin}/work` }, sessionId);
-      await waitForPath('/work');
-      await waitForHeader();
-      assert.equal(
-        await evaluate(
-          "document.querySelector('.nav-link[aria-current=page]')?.textContent.trim()",
-        ),
-        'Our Work',
-      );
-      const visitedEnquire = await snapshot();
-      assert.deepEqual(
-        [
-          visitedEnquire.links[2].color,
-          visitedEnquire.links[2].background,
-          visitedEnquire.links[2].shadow,
-        ],
-        [
-          initial.links[2].color,
-          initial.links[2].background,
-          initial.links[2].shadow,
-        ],
-        'a visited but inactive Enquire link keeps its default appearance',
-      );
-      const workRect = await evaluate(
-        "document.querySelector('.header-navigation').getBoundingClientRect().toJSON()",
-      );
-      await cdp.send(
-        'Input.dispatchMouseEvent',
-        { type: 'mouseMoved', x: 24, y: 24 },
-        sessionId,
-      );
-      assert.deepEqual(
-        await evaluate(
-          "(()=>{const r=document.querySelector('.header-navigation').getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()",
-        ),
-        [workRect.x, workRect.y, workRect.width, workRect.height],
-      );
-      await evaluate('window.scrollTo(0, 80)');
-      await delay(250);
-      assert.equal(
-        await evaluate(
-          "document.querySelector('.site-header').classList.contains('is-scrolled')",
-        ),
-        true,
-      );
-      await cdp.send(
-        'Input.dispatchMouseEvent',
-        { type: 'mouseMoved', x: 24, y: 24 },
-        sessionId,
-      );
-      assert.equal((await snapshot()).navOverflowX, 'visible');
-      await cdp.send('Page.reload', {}, sessionId);
-      await waitForPath('/work');
-      await waitForHeader();
-      assert.equal((await snapshot()).navOverflowY, 'visible');
 
       await cdp.send(
         'Emulation.setDeviceMetricsOverride',
@@ -499,33 +287,59 @@ test(
         },
         sessionId,
       );
+      await cdp.send('Page.navigate', { url: `${siteOrigin}/` }, sessionId);
+      await waitFor(
+        "location.pathname === '/' && document.querySelector('.mobile-menu-toggle')?.getClientRects().length > 0",
+        'mobile menu button',
+      );
+      assert.deepEqual(await snapshot(), [], 'The menu starts closed');
+      const menuPoint = await evaluate(`(() => {
+        const { x, y, width, height } = document.querySelector('.mobile-menu-toggle').getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+      })()`);
       await cdp.send(
-        'Page.navigate',
-        { url: `${siteOrigin}/enquiry` },
+        'Input.dispatchTouchEvent',
+        {
+          type: 'touchStart',
+          touchPoints: [menuPoint],
+        },
         sessionId,
       );
-      await waitForPath('/enquiry');
-      await waitForHeader();
-      assert.equal(
-        await evaluate(
-          "getComputedStyle(document.querySelector('.mobile-menu-toggle')).display",
-        ),
-        'flex',
+      await cdp.send(
+        'Input.dispatchTouchEvent',
+        {
+          type: 'touchEnd',
+          touchPoints: [],
+        },
+        sessionId,
       );
-      await evaluate(`new Promise((resolve) => {
-        document.querySelector('.mobile-menu-toggle').click();
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-      })`);
-      const mobile = await snapshot();
-      assert.equal(mobile.menuOpen, true);
-      assert.equal(mobile.navOverflowX, 'hidden');
-      assert.equal(mobile.navOverflowY, 'auto');
-      assert.equal(mobile.enquire.border, 'solid');
-      assert.ok(mobile.enquire.rect[3] >= 44);
-      assert.ok(mobile.enquire.labelRect[0] > mobile.enquire.rect[0]);
+      await waitFor(
+        "document.querySelector('.mobile-menu-toggle').getAttribute('aria-expanded') === 'true'",
+        'expanded navigation',
+      );
+      const [mobile] = await snapshot();
+      assert.deepEqual(
+        mobile.links.map((link) => link.label),
+        ['Home', 'Portfolio', 'About', 'Stories', 'Contact'],
+      );
+      assert.ok(mobile.links.every(({ rect }) => rect[3] >= 44));
       assert.ok(
-        mobile.enquire.rect[2] < 140,
-        'mobile Enquire remains a compact action',
+        await evaluate(
+          'document.documentElement.scrollWidth === document.documentElement.clientWidth',
+        ),
+      );
+      await evaluate("document.querySelector('.mobile-menu-toggle').focus()");
+      await key('Tab', 9);
+      await key('Tab', 9);
+      assert.ok(
+        await evaluate(
+          "document.activeElement.matches('#public-navigation a')",
+        ),
+      );
+      await key('Escape', 27);
+      await waitFor(
+        "document.querySelector('.mobile-menu-toggle').getAttribute('aria-expanded') === 'false' && document.activeElement.matches('.mobile-menu-toggle')",
+        'closed menu with focus returned',
       );
 
       await cdp.send(
@@ -535,11 +349,10 @@ test(
         },
         sessionId,
       );
-      assert.equal(
+      assert.ok(
         await evaluate(
-          "getComputedStyle(document.querySelector('.header-enquire-arrow')).transitionDuration",
+          "getComputedStyle(document.querySelector('.nav-link')).transitionDuration.split(',').every((duration) => Number.parseFloat(duration) <= 0.001)",
         ),
-        '0s',
       );
     } finally {
       if (cdp) cdp.close();
