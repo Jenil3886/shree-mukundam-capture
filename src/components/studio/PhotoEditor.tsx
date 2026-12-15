@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import {
   cropPositions,
   maxPhotoBytes,
@@ -11,12 +18,14 @@ import { useStudio } from './studioContext';
 interface EditorProps {
   placement: PhotoPlacement;
   current: SavedPhoto;
+  active: boolean;
   onClose(): void;
 }
 
 export default function PhotoEditor({
   placement,
   current,
+  active,
   onClose,
 }: EditorProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,11 +39,12 @@ export default function PhotoEditor({
   const previewUrl = selected?.url;
   const preview = previewUrl ?? current.src;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!active) return;
     const element = dialog.current;
     element?.showModal();
     return () => element?.close();
-  }, []);
+  }, [active]);
 
   useEffect(() => {
     return () => {
@@ -56,7 +66,7 @@ export default function PhotoEditor({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected || busy) return;
+    if (!active || !selected || busy) return;
     const data = new FormData();
     data.set('photo', selected.file);
     data.set('alt', alt);

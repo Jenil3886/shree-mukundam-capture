@@ -1,13 +1,71 @@
+import { Link, useLocation } from 'react-router-dom';
 import { useState } from 'react';
 import { useStudio } from './studioContext';
 import { postJson, studioApi } from './api';
 
 export default function StudioToolbar() {
-  const { authenticated, editing, setEditing, setSession } = useStudio();
+  const {
+    authenticated,
+    editing,
+    editingRequested,
+    sessionStatus,
+    refreshSession,
+    setEditing,
+    setSession,
+  } = useStudio();
+  const location = useLocation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  if (!authenticated) return null;
+  if (!authenticated) {
+    if (
+      location.pathname === '/studio/login' ||
+      (!editingRequested &&
+        new URLSearchParams(location.search).get('edit') !== '1')
+    )
+      return null;
+    const signedOut =
+      sessionStatus === 'signed-out' || sessionStatus === 'expired';
+    return (
+      <aside
+        aria-label="Portfolio editor access"
+        className="border-b border-outline bg-surface-low"
+      >
+        <div className="page-shell flex flex-wrap items-center gap-3 py-3 text-sm">
+          {sessionStatus === 'checking' ? (
+            <p role="status">Checking portfolio editor access…</p>
+          ) : signedOut || sessionStatus === 'forbidden' ? (
+            <>
+              <p role="status">
+                {sessionStatus === 'forbidden'
+                  ? 'This account cannot edit portfolio photos.'
+                  : sessionStatus === 'expired'
+                    ? 'Your Studio session ended.'
+                    : 'Sign in to edit portfolio photos.'}
+              </p>
+              <Link
+                className="underline"
+                to={
+                  sessionStatus === 'forbidden'
+                    ? '/studio/login?switch=1'
+                    : '/studio/login'
+                }
+              >
+                Studio sign-in
+              </Link>
+            </>
+          ) : (
+            <>
+              <p role="alert">Could not verify portfolio editor access.</p>
+              <button className="underline" onClick={refreshSession}>
+                Try again
+              </button>
+            </>
+          )}
+        </div>
+      </aside>
+    );
+  }
 
   async function signOut() {
     setBusy(true);

@@ -1,3 +1,4 @@
+import { publicEnquiryOrigin } from '../components/studio/deployment';
 import { useSearchParams } from 'react-router-dom';
 import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
 import Photo from '../components/Photo';
@@ -17,6 +18,11 @@ export default function Enquiry() {
       replace: true,
     });
   }
+
+  const publicEnquiry = publicEnquiryOrigin
+    ? new URL('/enquiry', publicEnquiryOrigin)
+    : undefined;
+  if (publicEnquiry) publicEnquiry.search = params.toString();
 
   return (
     <main className="enquiry-page flex-1">
@@ -71,16 +77,22 @@ export default function Enquiry() {
               </button>
             </article>
           )}
-          <EnquiryForm
-            category={category}
-            story={storyTitle}
-            onCategoryChange={(value) =>
-              updateSelection(
-                value,
-                value === category ? storyTitle : undefined,
-              )
-            }
-          />
+          {publicEnquiry ? (
+            <a className="primary-action" href={publicEnquiry.href}>
+              Continue to the public enquiry form
+            </a>
+          ) : (
+            <EnquiryForm
+              category={category}
+              story={storyTitle}
+              onCategoryChange={(value) =>
+                updateSelection(
+                  value,
+                  value === category ? storyTitle : undefined,
+                )
+              }
+            />
+          )}
         </section>
         <DirectContact />
       </div>

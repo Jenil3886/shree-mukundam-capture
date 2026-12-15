@@ -151,8 +151,8 @@ export default function Photo({
   priority?: boolean;
   sizes?: string;
 }) {
-  const { photos, editing } = useStudio();
-  const [open, setOpen] = useState(false);
+  const { photos, editing, editingRequested, sessionKey } = useStudio();
+  const [openFor, setOpenFor] = useState('');
   const placement = photoPlacements[id];
   const saved = photos[id];
   const photo = saved ?? placement;
@@ -171,23 +171,26 @@ export default function Photo({
         sizes={sizes ?? placement.sizes}
       />
       {editing && editor && saved && (
-        <>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="absolute bottom-2 right-2 z-10 rounded-sm bg-espresso px-3 py-2 text-xs font-medium text-ivory hover:bg-espresso-hover"
-          >
-            Replace photo
-          </button>
-          {open && (
-            <PhotoEditor
-              placement={placement}
-              current={saved}
-              onClose={() => setOpen(false)}
-            />
-          )}
-        </>
+        <button
+          type="button"
+          onClick={() => setOpenFor(sessionKey)}
+          className="absolute bottom-2 right-2 z-10 rounded-sm bg-espresso px-3 py-2 text-xs font-medium text-ivory hover:bg-espresso-hover"
+        >
+          Replace photo
+        </button>
       )}
+      {openFor &&
+        openFor === sessionKey &&
+        editingRequested &&
+        editor &&
+        saved && (
+          <PhotoEditor
+            placement={placement}
+            current={saved}
+            active={editing}
+            onClose={() => setOpenFor('')}
+          />
+        )}
     </div>
   );
 }

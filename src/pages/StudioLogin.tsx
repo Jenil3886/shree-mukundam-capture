@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   studioApi,
@@ -7,6 +7,7 @@ import {
 } from '../components/studio/api';
 import Photo from '../components/Photo';
 import { storyCoverId } from '../data/photoPlacements';
+import { portfolioEditorBase } from '../components/studio/deployment';
 import { useStudio } from '../components/studio/studioContext';
 
 function studioAccessUrl(path: '/studio/forgot-password') {
@@ -33,7 +34,33 @@ function studioAccessUrl(path: '/studio/forgot-password') {
   }
 }
 
+function HostedEditorLink({ base }: { base: URL }) {
+  const [params] = useSearchParams();
+  const destination = new URL('studio/login', base);
+  if (params.has('switch')) destination.searchParams.set('switch', '1');
+  const href = destination.href;
+  useEffect(() => {
+    window.location.replace(href);
+  }, [href]);
+
+  return (
+    <main className="page-shell py-10">
+      <a className="primary-action" href={href}>
+        Continue to portfolio sign-in
+      </a>
+    </main>
+  );
+}
+
 export default function StudioLogin() {
+  return portfolioEditorBase ? (
+    <HostedEditorLink base={portfolioEditorBase} />
+  ) : (
+    <PortfolioSignIn />
+  );
+}
+
+function PortfolioSignIn() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const signingIn = !params.has('switch');
@@ -44,7 +71,7 @@ export default function StudioLogin() {
 
   function openPortfolio() {
     setEditing(true);
-    navigate('/', { replace: true });
+    navigate('/?edit=1', { replace: true });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
