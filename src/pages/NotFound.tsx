@@ -4,7 +4,7 @@ import { storyCoverId } from '../data/photoPlacements';
 
 export default function NotFound({ story = false }: { story?: boolean }) {
   return (
-    <main className="missing-page flex-1">
+    <main id="main-content" tabIndex={-1} className="missing-page flex-1">
       <div className="missing-photo">
         <Photo id={storyCoverId('salt-flats-kutch')} editor={false} priority />
       </div>

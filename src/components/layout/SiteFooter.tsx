@@ -15,10 +15,10 @@ export default function SiteFooter() {
           <div className="footer-brand">
             <Link to="/" aria-label={`${studioName} home`}>
               <img
-                src="/brand/shree-capture-light.png"
+                src="/brand/footer-wordmark.webp"
                 alt={studioName}
-                width="920"
-                height="267"
+                width="540"
+                height="153"
                 loading="lazy"
               />
             </Link>

@@ -4,6 +4,7 @@ const configuredBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(
   '',
 );
 const base =
+  typeof window !== 'undefined' &&
   window.location.hostname === 'localhost' &&
   configuredBase === 'http://localhost:3001/api'
     ? '/api'

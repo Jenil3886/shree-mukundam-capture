@@ -23,13 +23,15 @@ export function bundledPhotoVariants(src: string) {
   const name = /^\/images\/([a-z0-9-]+)\.jpg$/.exec(src)?.[1];
   const width = name && originalWidths[name];
   if (!width) return undefined;
+  const candidates =
+    name === 'cover-wedding' ? [360, 480, 720, 840, 1080] : [360, 720, 1080];
   return [
-    ...[360, 720, 1080]
+    ...candidates
       .filter((candidate) => candidate < width)
       .map((candidate) => ({
         width: candidate,
         src: `/images/responsive/${name}-${candidate}.webp`,
       })),
-    { width, src },
+    { width, src: `/images/responsive/${name}-${width}.webp` },
   ];
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { preloadPage } from '../../routes';
 import { studioName } from '../../data/contacts';
 
 const navigation = [
@@ -10,14 +11,38 @@ const navigation = [
   { label: 'Contact', to: '/enquiry' },
 ];
 
+function warmLink(
+  event: React.FocusEvent<HTMLElement> | React.PointerEvent<HTMLElement>,
+) {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const link = target.closest('a');
+  if (!link || link.origin !== location.origin) return;
+  if (
+    event.type === 'pointerover' &&
+    'pointerType' in event &&
+    event.pointerType !== 'mouse'
+  )
+    return;
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  if (connection?.saveData || connection?.effectiveType?.endsWith('2g')) return;
+  const path = '/' + link.pathname.slice(import.meta.env.BASE_URL.length);
+  if (link.pathname !== location.pathname)
+    void preloadPage(path)?.catch(() => {});
+}
+
 function Brand() {
   return (
     <Link to="/" aria-label={`${studioName} home`} className="brand-link">
       <img
         className="header-wordmark"
-        src="/brand/shree-capture-dark.png"
-        width="900"
-        height="251"
+        src="/brand/header-wordmark.webp"
+        width="450"
+        height="126"
         alt={studioName}
       />
     </Link>
@@ -52,7 +77,11 @@ export default function SiteHeader() {
   }, [key]);
 
   return (
-    <header className="site-header editorial-header">
+    <header
+      className="site-header editorial-header"
+      onPointerOver={warmLink}
+      onFocus={warmLink}
+    >
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>

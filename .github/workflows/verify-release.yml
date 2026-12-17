@@ -20,7 +20,7 @@ jobs:
           cache: npm
       - run: npm ci --include=dev
       - run: npm run lint && npm run typecheck
-      - run: npm run build && npm run test:header-hover
+      - run: npm run build && npm run test:seo && npm run test:header-hover
         env:
           VITE_API_BASE_URL: https://shree-capture-api.onrender.com/api
           RENDER_EXTERNAL_HOSTNAME: shree-capture.onrender.com

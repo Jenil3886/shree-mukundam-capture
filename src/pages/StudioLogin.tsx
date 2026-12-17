@@ -44,7 +44,8 @@ function HostedEditorLink({ base }: { base: URL }) {
   }, [href]);
 
   return (
-    <main className="page-shell py-10">
+    <main id="main-content" tabIndex={-1} className="page-shell py-10">
+      <h1 className="sr-only">Studio sign-in</h1>
       <a className="primary-action" href={href}>
         Continue to portfolio sign-in
       </a>
@@ -114,7 +115,7 @@ function PortfolioSignIn() {
   }
 
   return (
-    <main className="studio-login-page flex-1">
+    <main id="main-content" tabIndex={-1} className="studio-login-page flex-1">
       <div className="studio-login-photo">
         <Photo
           id={storyCoverId('stone-courtyard-artisan')}

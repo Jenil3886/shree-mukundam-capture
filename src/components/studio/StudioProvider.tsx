@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import { portfolioEditorBase } from './deployment';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SavedPhoto } from '../../data/photoPlacements';
@@ -20,8 +21,9 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
     !portfolioEditorBase,
   );
   const authenticated = status === 'authenticated';
+  const { search } = useLocation();
   const [editing, setEditing] = useState(
-    () => new URLSearchParams(window.location.search).get('edit') === '1',
+    () => new URLSearchParams(search).get('edit') === '1',
   );
   const sessionKey = session
     ? [session.email, session.role, session.expiresAt].join(':')
@@ -33,19 +35,31 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    // Public browsing never waits indefinitely for optional remote overrides.
-    const timeout = window.setTimeout(() => controller.abort(), 6000);
-    const options = { signal: controller.signal };
-    void studioApi<SavedPhoto[]>('/photos', options)
-      .then((placements) =>
-        setPhotos(
-          Object.fromEntries(placements.map((photo) => [photo.id, photo])),
-        ),
-      )
-      .catch(() => {
-        /* Bundled photos remain available if the API is offline. */
-      });
+    let timeout: number | undefined;
+    const load = () => {
+      timeout = window.setTimeout(() => controller.abort(), 6000);
+      void studioApi<SavedPhoto[]>('/photos', { signal: controller.signal })
+        .then((placements) => {
+          if (controller.signal.aborted || !Array.isArray(placements)) return;
+          setPhotos((current) => {
+            const next = { ...current };
+            for (const photo of placements) {
+              if ((next[photo.id]?.revision ?? -1) < photo.revision)
+                next[photo.id] = photo;
+            }
+            return next;
+          });
+        })
+        .catch(() => {
+          // Bundled photos remain available if the API is offline.
+        })
+        .finally(() => window.clearTimeout(timeout));
+    };
+    if (import.meta.env.BASE_URL !== '/' || document.readyState === 'complete')
+      load();
+    else window.addEventListener('load', load, { once: true });
     return () => {
+      window.removeEventListener('load', load);
       window.clearTimeout(timeout);
       controller.abort();
     };

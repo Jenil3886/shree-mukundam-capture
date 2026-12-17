@@ -48,13 +48,16 @@ async function waitForChromeSocket(chrome) {
   throw new Error('Timed out waiting for Chrome DevTools');
 }
 
-function createCdpClient(webSocketUrl) {
+function createCdpClient(webSocketUrl, onEvent) {
   const socket = new WebSocket(webSocketUrl);
   let nextId = 0;
   const pending = new Map();
   socket.addEventListener('message', ({ data }) => {
     const message = JSON.parse(data);
-    if (!message.id) return;
+    if (!message.id) {
+      onEvent(message);
+      return;
+    }
     const request = pending.get(message.id);
     if (!request) return;
     pending.delete(message.id);
@@ -123,7 +126,24 @@ test(
         { stdio: ['ignore', 'pipe', 'pipe'] },
       );
       const browserSocket = await waitForChromeSocket(chrome);
-      cdp = createCdpClient(browserSocket);
+      const browserErrors = [];
+      cdp = createCdpClient(browserSocket, ({ method, params }) => {
+        if (method === 'Runtime.exceptionThrown')
+          browserErrors.push(
+            params.exceptionDetails.exception?.description ??
+              params.exceptionDetails.text,
+          );
+        if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
+          for (const argument of params.args) {
+            const message = argument.description ?? argument.value;
+            if (
+              typeof message === 'string' &&
+              /hydration|Minified React error/i.test(message)
+            )
+              browserErrors.push(message);
+          }
+        }
+      });
       await cdp.ready;
       const { targetId } = await cdp.send('Target.createTarget', {
         url: 'about:blank',
@@ -264,6 +284,10 @@ test(
       await waitFor(
         "location.pathname === '/work' && document.querySelector('.site-header a[aria-current=page]')?.textContent.trim() === 'Portfolio'",
         'active Portfolio route',
+      );
+      await waitFor(
+        `document.title.includes("Photography Portfolio") && document.querySelector('link[rel="canonical"]')?.href.endsWith("/work")`,
+        'portfolio metadata updates after client navigation',
       );
       await cdp.send('Page.reload', {}, sessionId);
       await waitFor(
@@ -576,6 +600,79 @@ test(
       assert.deepEqual(overflow, [], 'Public route page overflow');
       await cdp.send(
         'Page.navigate',
+        { url: siteOrigin + '/work?category=wedding' },
+        sessionId,
+      );
+      await waitFor(
+        `location.search === '?category=wedding' && document.querySelector('.work-filters [aria-pressed="true"]')?.textContent === 'Wedding'`,
+        'direct URL opens the Wedding filter',
+      );
+      await evaluate(
+        `[...document.querySelectorAll('.work-filters button')].find(button => button.textContent === 'Portrait').click()`,
+      );
+      await waitFor(
+        `location.search === '?category=portrait' && document.querySelector('.work-filters [aria-pressed="true"]')?.textContent === 'Portrait' && document.querySelector('link[rel="canonical"]')?.href.endsWith('/work')`,
+        'portfolio filter preserves the clean canonical',
+      );
+      const workScroll = await evaluate(`(() => {
+        window.scrollTo(0, 470);
+        return window.scrollY;
+      })()`);
+      assert.ok(workScroll > 0);
+      await delay(100);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }, sessionId);
+      await cdp.send(
+        'Network.emulateNetworkConditions',
+        {
+          offline: false,
+          latency: 180,
+          downloadThroughput: 175000,
+          uploadThroughput: 75000,
+        },
+        sessionId,
+      );
+      try {
+        await evaluate(
+          `document.querySelector('.work-masonry a[href^="/story/"]').click()`,
+        );
+        assert.ok(
+          await evaluate(
+            "Boolean(document.querySelector('.work-masonry, .story-page'))",
+          ),
+        );
+        await waitFor(
+          "location.pathname.startsWith('/story/') && Boolean(document.querySelector('.story-page'))",
+          'story navigation with throttled CPU and network',
+        );
+      } finally {
+        await cdp.send(
+          'Emulation.setCPUThrottlingRate',
+          { rate: 1 },
+          sessionId,
+        );
+        await cdp.send(
+          'Network.emulateNetworkConditions',
+          {
+            offline: false,
+            latency: 0,
+            downloadThroughput: -1,
+            uploadThroughput: -1,
+          },
+          sessionId,
+        );
+      }
+      await evaluate('history.back()');
+      await waitFor(
+        `location.pathname === '/work' && Boolean(document.querySelector('.work-masonry')) && Math.abs(scrollY - ${workScroll}) <= 1`,
+        'scroll restoration after Back',
+      );
+      await evaluate('history.forward()');
+      await waitFor(
+        "location.pathname.startsWith('/story/') && Boolean(document.querySelector('.story-page'))",
+        'story navigation after Forward',
+      );
+      await cdp.send(
+        'Page.navigate',
         { url: siteOrigin + '/story/outdoor-portraits' },
         sessionId,
       );
@@ -617,13 +714,20 @@ test(
         })()`),
         );
         await waitFor(
-          'document.querySelector(".viewer-image img")?.naturalWidth > 0',
+          'document.querySelector(".viewer-image img.viewer-current")?.naturalWidth > 0',
           'responsive lightbox photograph loaded',
+        );
+        assert.ok(
+          await evaluate(`[...document.querySelectorAll('.photo-viewer button')].every(button => {
+          const { left, top, width, height } = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        })`),
+          'the decoded photograph cannot intercept the controls',
         );
         if (!process.env.PUBLIC_SITE_URL) {
           assert.match(
             await evaluate(
-              'document.querySelector(".viewer-image img").currentSrc',
+              'document.querySelector(".viewer-image img.viewer-current").currentSrc',
             ),
             /\/images\/responsive\/.*\.webp$/,
           );
@@ -646,6 +750,34 @@ test(
         assert.notEqual(
           await evaluate('document.querySelector(".viewer-bar p").textContent'),
           first,
+        );
+        const second = await evaluate(
+          'document.querySelector(".viewer-bar p").textContent',
+        );
+        const center = await evaluate(`(() => {
+          const { left, top, width, height } = document.querySelector('.viewer-image').getBoundingClientRect();
+          return { x: left + width / 2, y: top + height / 2 };
+        })()`);
+        for (const [type, offset] of [
+          ['touchStart', 0],
+          ['touchMove', -75],
+          ['touchEnd', 0],
+        ]) {
+          await cdp.send(
+            'Input.dispatchTouchEvent',
+            {
+              type,
+              touchPoints:
+                type === 'touchEnd'
+                  ? []
+                  : [{ x: center.x + offset, y: center.y }],
+            },
+            sessionId,
+          );
+        }
+        await waitFor(
+          `document.querySelector('.viewer-bar p').textContent !== ${JSON.stringify(second)} && document.querySelector('.viewer-image').getAttribute('aria-busy') === 'false'`,
+          'horizontal swipe displays the next decoded image',
         );
         await key('Escape', 27);
         await waitFor(
@@ -705,10 +837,12 @@ test(
         window.fetch = (input, ...options) => {
           if (!String(input).endsWith('/enquiries')) return fetchOriginal(input, ...options);
           attempt += 1;
-          return Promise.resolve(new Response(
-            attempt === 1 ? JSON.stringify({ message: 'Fixture unavailable' }) : '{}',
-            { status: attempt === 1 ? 400 : 201, headers: { 'content-type': 'application/json' } },
-          ));
+          const first = attempt === 1;
+          window.enquiryAttempts = attempt;
+          return new Promise(resolve => setTimeout(() => resolve(new Response(
+            first ? JSON.stringify({ message: 'Fixture unavailable' }) : '{}',
+            { status: first ? 400 : 201, headers: { 'content-type': 'application/json' } },
+          )), 400));
         };
         return true;
       })()`);
@@ -722,7 +856,16 @@ test(
         );
         await cdp.send('Input.insertText', { text: value }, sessionId);
       }
-      await evaluate('document.querySelector(".enquiry-form").requestSubmit()');
+      await evaluate(`(() => {
+        const form = document.querySelector('.enquiry-form');
+        form.requestSubmit();
+        form.requestSubmit();
+      })()`);
+      await waitFor(
+        "document.querySelector('.form-submit button')?.disabled",
+        'enquiry pending feedback',
+      );
+      assert.equal(await evaluate('window.enquiryAttempts'), 1);
       await waitFor(
         'Boolean(document.querySelector(".enquiry-form [role=alert]"))',
         'enquiry submission error',
@@ -738,6 +881,7 @@ test(
         'document.querySelector(".enquiry-form .form-submit")?.textContent.includes("Enquiry saved")',
         'enquiry success with WhatsApp action',
       );
+      assert.deepEqual(browserErrors, [], 'No page or hydration errors');
     } finally {
       if (cdp) cdp.close();
       if (chrome && chrome.exitCode === null) {
