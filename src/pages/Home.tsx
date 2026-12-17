@@ -14,7 +14,7 @@ export default function Home() {
         <div className="opening-mosaic" aria-hidden="true">
           {openingStories.map((story, index) => (
             <div className={`opening-frame opening-frame-${index + 1}`} key={story.slug}>
-              <Photo id={storyCoverId(story.slug)} editor={false} priority={index < 3} sizes="(max-width: 767px) 50vw, 30vw" />
+              <Photo id={storyCoverId(story.slug)} editor={false} priority={index === 0} sizes="(max-width: 767px) 50vw, 30vw" />
             </div>
           ))}
         </div>

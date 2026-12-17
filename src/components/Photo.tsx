@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { photoPlacements } from '../data/photoPlacements';
+import { bundledPhotoVariants } from '../data/photoVariants';
 import { useStudio } from './studio/studioContext';
 import PhotoEditor from './studio/PhotoEditor';
 
@@ -24,6 +25,9 @@ function PhotoImage({
   sizes?: string;
 }) {
   const image = useRef<HTMLImageElement>(null);
+  const variants = photo.variants?.length
+    ? photo.variants
+    : bundledPhotoVariants(photo.src);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
@@ -59,7 +63,7 @@ function PhotoImage({
     };
   }, [attempt, useFallback]);
   function failed() {
-    if (!useFallback && photo.src !== fallback) {
+    if (!useFallback && (photo.src !== fallback || variants?.length)) {
       setUseFallback(true);
       setStatus('loading');
     } else setStatus('error');
@@ -76,11 +80,11 @@ function PhotoImage({
         srcSet={
           useFallback
             ? undefined
-            : photo.variants
+            : variants
                 ?.map((variant) => `${variant.src} ${variant.width}w`)
                 .join(', ')
         }
-        sizes={photo.variants && !useFallback ? sizes : undefined}
+        sizes={variants && !useFallback ? sizes : undefined}
         loading={hero ? 'eager' : 'lazy'}
         fetchPriority={hero ? 'high' : 'auto'}
         decoding="async"
@@ -166,7 +170,7 @@ export default function Photo({
         key={photo.src}
         photo={photo}
         fallback={placement.src}
-        hero={priority || id === 'home:hero'}
+        hero={priority}
         className={className}
         sizes={sizes ?? placement.sizes}
       />

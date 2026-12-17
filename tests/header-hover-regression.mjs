@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
+import { preview } from 'vite';
 
-const siteUrl = process.env.PUBLIC_SITE_URL ?? 'http://localhost:5175';
 const chromeCandidates = [
   process.env.CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -84,19 +85,28 @@ function createCdpClient(webSocketUrl) {
 }
 
 test(
-  'header hover sequence never reveals a navigation scrollbar or shifts the links',
+  'desktop header remains stable and mobile navigation is responsive and accessible',
   {
     skip:
       !chromePath &&
       'Install Chrome or set CHROME_BIN to run the browser regression',
-    timeout: 45000,
+    timeout: 120000,
   },
   async () => {
     const profile = mkdtempSync(join(tmpdir(), 'shree-header-hover-'));
     let chrome;
     let cdp;
+    let server;
+    let siteUrl = process.env.PUBLIC_SITE_URL;
 
     try {
+      if (!siteUrl) {
+        server = await preview({
+          configFile: false,
+          preview: { host: '127.0.0.1', port: 0 },
+        });
+        siteUrl = 'http://127.0.0.1:' + server.httpServer.address().port;
+      }
       await waitForHttp(siteUrl);
       chrome = spawn(
         chromePath,
@@ -124,6 +134,14 @@ test(
       });
       await cdp.send('Page.enable', {}, sessionId);
       await cdp.send('Runtime.enable', {}, sessionId);
+      await cdp.send('Network.enable', {}, sessionId);
+      await cdp.send(
+        'Network.setBlockedURLs',
+        {
+          urls: ['*shree-capture-api.onrender.com/api/*'],
+        },
+        sessionId,
+      );
       const siteOrigin = new URL(siteUrl).origin;
       await cdp.send(
         'Emulation.setDeviceMetricsOverride',
@@ -277,70 +295,190 @@ test(
         'keyboard navigation to Contact',
       );
 
-      await cdp.send(
-        'Emulation.setDeviceMetricsOverride',
-        {
-          width: 390,
-          height: 844,
-          deviceScaleFactor: 1,
-          mobile: true,
-        },
-        sessionId,
-      );
-      await cdp.send('Page.navigate', { url: `${siteOrigin}/` }, sessionId);
-      await waitFor(
-        "location.pathname === '/' && document.querySelector('.mobile-menu-toggle')?.getClientRects().length > 0",
-        'mobile menu button',
-      );
-      assert.deepEqual(await snapshot(), [], 'The menu starts closed');
-      const menuPoint = await evaluate(`(() => {
-        const { x, y, width, height } = document.querySelector('.mobile-menu-toggle').getBoundingClientRect();
-        return { x: x + width / 2, y: y + height / 2 };
-      })()`);
-      await cdp.send(
-        'Input.dispatchTouchEvent',
-        {
-          type: 'touchStart',
-          touchPoints: [menuPoint],
-        },
-        sessionId,
-      );
-      await cdp.send(
-        'Input.dispatchTouchEvent',
-        {
-          type: 'touchEnd',
-          touchPoints: [],
-        },
-        sessionId,
-      );
-      await waitFor(
-        "document.querySelector('.mobile-menu-toggle').getAttribute('aria-expanded') === 'true'",
-        'expanded navigation',
-      );
-      const [mobile] = await snapshot();
-      assert.deepEqual(
-        mobile.links.map((link) => link.label),
-        ['Home', 'Portfolio', 'About', 'Stories', 'Contact'],
-      );
-      assert.ok(mobile.links.every(({ rect }) => rect[3] >= 44));
-      assert.ok(
+      const tap = async (selector) => {
+        if (selector === '.mobile-menu-toggle') {
+          await evaluate(
+            "Promise.allSettled(document.querySelector('#public-navigation').getAnimations().map(animation => animation.finished)).then(() => true)",
+          );
+        }
+        const point = await evaluate(`(() => {
+          const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        })()`);
+        await cdp.send(
+          'Input.dispatchTouchEvent',
+          { type: 'touchStart', touchPoints: [point] },
+          sessionId,
+        );
+        await cdp.send(
+          'Input.dispatchTouchEvent',
+          { type: 'touchEnd', touchPoints: [] },
+          sessionId,
+        );
+      };
+      const opened =
+        "document.querySelector('#public-navigation')?.matches(':modal')";
+      const closed = '!(' + opened + ')';
+      const capture = async (width) => {
+        if (!process.env.PUBLIC_TEST_ARTIFACTS) return;
         await evaluate(
-          'document.documentElement.scrollWidth === document.documentElement.clientWidth',
-        ),
-      );
-      await evaluate("document.querySelector('.mobile-menu-toggle').focus()");
-      await key('Tab', 9);
-      await key('Tab', 9);
-      assert.ok(
-        await evaluate(
-          "document.activeElement.matches('#public-navigation a')",
-        ),
-      );
-      await key('Escape', 27);
-      await waitFor(
-        "document.querySelector('.mobile-menu-toggle').getAttribute('aria-expanded') === 'false' && document.activeElement.matches('.mobile-menu-toggle')",
-        'closed menu with focus returned',
-      );
+          "Promise.all(document.querySelector('#public-navigation').getAnimations().map(animation => animation.finished))",
+        );
+        const { data } = await cdp.send(
+          'Page.captureScreenshot',
+          { format: 'png' },
+          sessionId,
+        );
+        writeFileSync(
+          join(process.env.PUBLIC_TEST_ARTIFACTS, `mobile-menu-${width}.png`),
+          Buffer.from(data, 'base64'),
+        );
+      };
+
+      for (const [width, height] of [
+        [320, 568],
+        [375, 667],
+        [390, 844],
+        [430, 932],
+      ]) {
+        await cdp.send(
+          'Emulation.setDeviceMetricsOverride',
+          {
+            width,
+            height,
+            deviceScaleFactor: 1,
+            mobile: true,
+          },
+          sessionId,
+        );
+        await cdp.send('Page.navigate', { url: `${siteOrigin}/` }, sessionId);
+        await waitFor(
+          "location.pathname === '/' && document.querySelector('.mobile-menu-toggle')?.getClientRects().length > 0",
+          'mobile menu button',
+        );
+        assert.deepEqual(
+          await snapshot(),
+          [],
+          'Desktop links stay hidden on mobile',
+        );
+        assert.ok(
+          await evaluate(
+            "document.querySelector('.brand-link').getBoundingClientRect().right < document.querySelector('.mobile-menu-toggle').getBoundingClientRect().left",
+          ),
+        );
+        await evaluate('window.scrollTo({ top: 210, behavior: "instant" })');
+        await waitFor('scrollY > 0', 'scrollable mobile page');
+        const scrollBefore = await evaluate('scrollY');
+        await tap('.mobile-menu-toggle');
+        await waitFor(opened, 'full-screen modal');
+        const layout = await evaluate(`(() => {
+          const menu = document.querySelector('#public-navigation');
+          const bounds = menu.getBoundingClientRect();
+          const links = [...menu.querySelectorAll('nav a')].map(link => {
+            const { x, width, height, top, bottom } = link.getBoundingClientRect();
+            return { label: link.textContent.trim(), center: x + width / 2, height, top, bottom };
+          });
+          return { viewport: [bounds.x, bounds.y, bounds.width, bounds.height],
+            links, active: menu.querySelector('[aria-current]')?.textContent.trim(),
+            noOverflow: document.documentElement.scrollWidth === document.documentElement.clientWidth,
+          };
+        })()`);
+        assert.deepEqual(layout.viewport, [0, 0, width, height]);
+        assert.deepEqual(
+          layout.links.map((link) => link.label),
+          ['Home', 'Portfolio', 'About', 'Stories', 'Contact'],
+        );
+        assert.ok(
+          layout.links.every(
+            (link) =>
+              link.height >= 44 && Math.abs(link.center - width / 2) < 1,
+          ),
+        );
+        assert.ok(
+          Math.abs(
+            (layout.links[0].top + layout.links.at(-1).bottom) / 2 - height / 2,
+          ) < 1,
+        );
+        assert.equal(layout.active, 'Home');
+        assert.ok(layout.noOverflow);
+        assert.ok(
+          await evaluate(
+            "document.activeElement.matches('.mobile-menu-close')",
+          ),
+        );
+        assert.ok(
+          await evaluate(
+            "getComputedStyle(document.documentElement).overflowY === 'hidden'",
+          ),
+        );
+        await cdp.send(
+          'Input.dispatchMouseEvent',
+          {
+            type: 'mouseWheel',
+            x: width / 2,
+            y: height / 2,
+            deltaX: 0,
+            deltaY: 350,
+          },
+          sessionId,
+        );
+        await delay(150);
+        assert.equal(await evaluate('scrollY'), scrollBefore);
+        await capture(width);
+        await key('Tab', 9);
+        assert.ok(
+          await evaluate(
+            "document.activeElement.matches('#public-navigation nav a')",
+          ),
+        );
+        await key('Escape', 27);
+        await waitFor(
+          closed + " && document.activeElement.matches('.mobile-menu-toggle')",
+          'Escape closes and restores focus',
+        );
+        assert.equal(await evaluate('scrollY'), scrollBefore);
+        assert.notEqual(
+          await evaluate(
+            'getComputedStyle(document.documentElement).overflowY',
+          ),
+          'hidden',
+        );
+        await tap('.mobile-menu-toggle');
+        await waitFor(opened, 'menu reopens');
+        await tap('.mobile-menu-close');
+        await waitFor(closed, 'close button dismisses the modal');
+        await tap('.mobile-menu-toggle');
+        await waitFor(opened, 'menu before navigation');
+        await tap('#public-navigation a[href="/#about"]');
+        await waitFor(
+          "location.hash === '#about' && " + closed,
+          'navigation to the existing About anchor',
+        );
+        await tap('.mobile-menu-toggle');
+        await waitFor(
+          opened +
+            " && document.querySelector('#public-navigation [aria-current=location]')?.textContent.trim() === 'About'",
+          'active About anchor',
+        );
+        await tap('#public-navigation a[href="/work"]');
+        await waitFor(
+          "location.pathname === '/work' && " + closed,
+          'menu closes after route navigation',
+        );
+        await cdp.send('Page.reload', {}, sessionId);
+        await waitFor(
+          "location.pathname === '/work' && " +
+            closed +
+            " && document.querySelector('.mobile-menu-toggle')?.getClientRects().length > 0",
+          'direct route refresh',
+        );
+        await tap('.mobile-menu-toggle');
+        await waitFor(
+          opened +
+            " && document.querySelector('#public-navigation [aria-current=page]')?.textContent.trim() === 'Portfolio'",
+          'active Portfolio after refresh',
+        );
+      }
 
       await cdp.send(
         'Emulation.setEmulatedMedia',
@@ -351,8 +489,254 @@ test(
       );
       assert.ok(
         await evaluate(
-          "getComputedStyle(document.querySelector('.nav-link')).transitionDuration.split(',').every((duration) => Number.parseFloat(duration) <= 0.001)",
+          "getComputedStyle(document.querySelector('#public-navigation')).transitionDuration === '0s'",
         ),
+      );
+      await cdp.send(
+        'Emulation.setDeviceMetricsOverride',
+        {
+          width: 1440,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        },
+        sessionId,
+      );
+      await waitFor(closed, 'resizing to desktop closes the mobile modal');
+      const widths = [320, 360, 375, 390, 393, 414, 430, 480, 768, 820, 1024];
+      const paths = [
+        '/',
+        '/work',
+        '/stories',
+        '/about',
+        '/enquiry',
+        '/studio/login',
+        '/not-found',
+        ...[
+          'outdoor-portraits',
+          'evening-pheras-udaipur',
+          'dawn-on-the-ghats',
+          'sunlit-courtyard-haldi',
+          'stone-courtyard-artisan',
+          'salt-flats-kutch',
+          'before-the-baraat-surat',
+          'quiet-monasteries-spiti',
+          'afternoon-colonnade-portraits',
+        ].map((slug) => '/story/' + slug),
+      ];
+      const overflow = [];
+      for (const path of paths) {
+        await cdp.send('Page.navigate', { url: siteOrigin + path }, sessionId);
+        await waitFor(
+          `location.pathname === ${JSON.stringify(path)} && Boolean(document.querySelector('main h1, h1'))`,
+          path + ' heading',
+        );
+        await evaluate('document.fonts.ready.then(() => true)');
+        for (const [width, height] of [
+          ...widths.map((width) => [width, 844]),
+          [667, 375],
+          [1440, 900],
+        ]) {
+          await cdp.send(
+            'Emulation.setDeviceMetricsOverride',
+            {
+              width,
+              height,
+              deviceScaleFactor: 1,
+              mobile: width < 768,
+            },
+            sessionId,
+          );
+          const excess = await evaluate(
+            'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+          );
+          if (excess > 1) overflow.push({ path, width, excess });
+          if (
+            process.env.PUBLIC_TEST_ARTIFACTS &&
+            [320, 820].includes(width) &&
+            ['/enquiry', '/work', '/story/evening-pheras-udaipur'].includes(
+              path,
+            )
+          ) {
+            const { data } = await cdp.send(
+              'Page.captureScreenshot',
+              { format: 'png' },
+              sessionId,
+            );
+            writeFileSync(
+              join(
+                process.env.PUBLIC_TEST_ARTIFACTS,
+                path.slice(1).replaceAll('/', '-') + '-' + width + '.png',
+              ),
+              Buffer.from(data, 'base64'),
+            );
+          }
+        }
+      }
+      assert.deepEqual(overflow, [], 'Public route page overflow');
+      await cdp.send(
+        'Page.navigate',
+        { url: siteOrigin + '/story/outdoor-portraits' },
+        sessionId,
+      );
+      await waitFor(
+        'Boolean(document.querySelector(".photo-expand"))',
+        'story photo control',
+      );
+      for (const [width, height] of [
+        [320, 568],
+        [667, 375],
+      ]) {
+        await cdp.send(
+          'Emulation.setDeviceMetricsOverride',
+          {
+            width,
+            height,
+            deviceScaleFactor: 1,
+            mobile: true,
+          },
+          sessionId,
+        );
+        await evaluate(
+          'document.querySelector(".photo-expand").scrollIntoView({ block: "center" })',
+        );
+        await tap('.photo-expand');
+        await waitFor(
+          'Boolean(document.querySelector(".photo-viewer:modal"))',
+          'modal photograph',
+        );
+        assert.ok(
+          await evaluate(`(() => {
+          const viewer = document.querySelector(".photo-viewer");
+          const controls = [...viewer.querySelectorAll("button")];
+          return getComputedStyle(document.documentElement).overflowY === 'hidden' &&
+            controls.every((button) => {
+              const { top, bottom, left, right } = button.getBoundingClientRect();
+              return top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth;
+            });
+        })()`),
+        );
+        await waitFor(
+          'document.querySelector(".viewer-image img")?.naturalWidth > 0',
+          'responsive lightbox photograph loaded',
+        );
+        if (!process.env.PUBLIC_SITE_URL) {
+          assert.match(
+            await evaluate(
+              'document.querySelector(".viewer-image img").currentSrc',
+            ),
+            /\/images\/responsive\/.*\.webp$/,
+          );
+        }
+        if (process.env.PUBLIC_TEST_ARTIFACTS) {
+          const { data } = await cdp.send(
+            'Page.captureScreenshot',
+            { format: 'png' },
+            sessionId,
+          );
+          writeFileSync(
+            join(process.env.PUBLIC_TEST_ARTIFACTS, `lightbox-${width}.png`),
+            Buffer.from(data, 'base64'),
+          );
+        }
+        const first = await evaluate(
+          'document.querySelector(".viewer-bar p").textContent',
+        );
+        await tap('.viewer-controls button:last-child');
+        assert.notEqual(
+          await evaluate('document.querySelector(".viewer-bar p").textContent'),
+          first,
+        );
+        await key('Escape', 27);
+        await waitFor(
+          '!document.querySelector(".photo-viewer:modal") && document.activeElement.matches(".photo-expand")',
+          'photo viewer closing and restoring focus',
+        );
+      }
+
+      await cdp.send(
+        'Page.navigate',
+        { url: siteOrigin + '/enquiry' },
+        sessionId,
+      );
+      await waitFor(
+        'Boolean(document.querySelector(".enquiry-form"))',
+        'public enquiry form',
+      );
+      await cdp.send(
+        'Emulation.setDeviceMetricsOverride',
+        {
+          width: 320,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        },
+        sessionId,
+      );
+      const enquiry = await evaluate(`(() => {
+        const form = document.querySelector(".enquiry-form");
+        form.scrollIntoView({ behavior: "instant" });
+        const fields = [...form.querySelectorAll("input.field, textarea.field")];
+        return {
+          valid: form.checkValidity(),
+          fontSizes: fields.map((field) => parseFloat(getComputedStyle(field).fontSize)),
+          contained: fields.every((field) => field.getBoundingClientRect().right <= innerWidth),
+        };
+      })()`);
+      assert.equal(enquiry.valid, false);
+      assert.ok(
+        enquiry.contained && enquiry.fontSizes.every((size) => size >= 16),
+      );
+      if (process.env.PUBLIC_TEST_ARTIFACTS) {
+        const { data } = await cdp.send(
+          'Page.captureScreenshot',
+          { format: 'png' },
+          sessionId,
+        );
+        writeFileSync(
+          join(process.env.PUBLIC_TEST_ARTIFACTS, 'enquiry-form-320.png'),
+          Buffer.from(data, 'base64'),
+        );
+      }
+
+      await evaluate(`(() => {
+        const fetchOriginal = window.fetch.bind(window);
+        let attempt = 0;
+        window.fetch = (input, ...options) => {
+          if (!String(input).endsWith('/enquiries')) return fetchOriginal(input, ...options);
+          attempt += 1;
+          return Promise.resolve(new Response(
+            attempt === 1 ? JSON.stringify({ message: 'Fixture unavailable' }) : '{}',
+            { status: attempt === 1 ? 400 : 201, headers: { 'content-type': 'application/json' } },
+          ));
+        };
+        return true;
+      })()`);
+      for (const [selector, value] of [
+        ['input[autocomplete="name"]', 'Mobile Audit'],
+        ['input[autocomplete="tel"]', '9000000000'],
+        ['input[placeholder^="e.g."]', 'Surat'],
+      ]) {
+        await evaluate(
+          `document.querySelector(${JSON.stringify(selector)}).focus()`,
+        );
+        await cdp.send('Input.insertText', { text: value }, sessionId);
+      }
+      await evaluate('document.querySelector(".enquiry-form").requestSubmit()');
+      await waitFor(
+        'Boolean(document.querySelector(".enquiry-form [role=alert]"))',
+        'enquiry submission error',
+      );
+      assert.equal(
+        await evaluate(
+          `document.querySelector('input[autocomplete="name"]').value`,
+        ),
+        'Mobile Audit',
+      );
+      await evaluate('document.querySelector(".enquiry-form").requestSubmit()');
+      await waitFor(
+        'document.querySelector(".enquiry-form .form-submit")?.textContent.includes("Enquiry saved")',
+        'enquiry success with WhatsApp action',
       );
     } finally {
       if (cdp) cdp.close();
@@ -360,6 +744,7 @@ test(
         chrome.kill('SIGTERM');
         await Promise.race([once(chrome, 'exit'), delay(3000)]);
       }
+      await server?.close();
       rmSync(profile, {
         recursive: true,
         force: true,

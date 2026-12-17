@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { photoPlacements } from '../../data/photoPlacements';
+import { bundledPhotoVariants } from '../../data/photoVariants';
 import { useStudio } from '../studio/studioContext';
 
 export type ViewerPhoto = { id: string; title: string };
@@ -21,7 +22,13 @@ export default function PhotoViewer({
   const item = items[index];
   const placement = photoPlacements[item.id];
   const photo = photos[item.id] ?? placement;
-  const src = failedSource === photo.src ? placement.src : photo.src;
+  const fallback = failedSource === photo.src;
+  const src = fallback ? placement.src : photo.src;
+  const variants = fallback
+    ? undefined
+    : 'variants' in photo && photo.variants?.length
+      ? photo.variants
+      : bundledPhotoVariants(src);
   const move = (offset: number) =>
     setIndex((position) => (position + offset + items.length) % items.length);
 
@@ -78,6 +85,10 @@ export default function PhotoViewer({
         <img
           key={src}
           src={src}
+          srcSet={variants
+            ?.map((variant) => `${variant.src} ${variant.width}w`)
+            .join(', ')}
+          sizes={variants && '100vw'}
           alt={photo.alt || item.title}
           onError={() => setFailedSource(photo.src)}
         />
