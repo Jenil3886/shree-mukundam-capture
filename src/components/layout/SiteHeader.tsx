@@ -60,8 +60,19 @@ export default function SiteHeader() {
     setMenuOpen(true);
   };
   const closeMenu = () => menu.current?.close();
-  const active = (path: string) =>
-    pathname === path ? ('page' as const) : undefined;
+  function active(to: string) {
+    if (to === '/#about') {
+      return pathname === '/' && hash === '#about' ? 'location' : undefined;
+    }
+    if (to === '/' && hash === '#about') return undefined;
+    return pathname === to ? 'page' : undefined;
+  }
+
+  const desktopLink = ({ label, to }: (typeof navigation)[number]) => (
+    <Link key={to} className="nav-link" to={to} aria-current={active(to)}>
+      {label}
+    </Link>
+  );
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 768px)');
@@ -90,35 +101,14 @@ export default function SiteHeader() {
           className="header-navigation header-navigation-left"
           aria-label="Primary navigation"
         >
-          <Link className="nav-link" to="/" aria-current={active('/')}>
-            Home
-          </Link>
-          <Link className="nav-link" to="/work" aria-current={active('/work')}>
-            Portfolio
-          </Link>
+          {navigation.slice(0, 3).map(desktopLink)}
         </nav>
         <Brand />
         <nav
           className="header-navigation header-navigation-right"
           aria-label="More navigation"
         >
-          <Link className="nav-link" to="/#about">
-            About
-          </Link>
-          <Link
-            className="nav-link"
-            to="/stories"
-            aria-current={active('/stories')}
-          >
-            Stories
-          </Link>
-          <Link
-            className="nav-link"
-            to="/enquiry"
-            aria-current={active('/enquiry')}
-          >
-            Contact
-          </Link>
+          {navigation.slice(3).map(desktopLink)}
         </nav>
         <button
           type="button"
@@ -158,15 +148,7 @@ export default function SiteHeader() {
                 key={to}
                 to={to}
                 onClick={closeMenu}
-                aria-current={
-                  to === '/#about'
-                    ? pathname === '/' && hash === '#about'
-                      ? 'location'
-                      : undefined
-                    : to === '/' && hash === '#about'
-                      ? undefined
-                      : active(to)
-                }
+                aria-current={active(to)}
               >
                 {label}
               </Link>

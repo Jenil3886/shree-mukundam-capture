@@ -238,13 +238,71 @@ test(
         'desktop navigation',
       );
       await evaluate('document.fonts.ready.then(() => true)');
+      const captureHeader = async (width) => {
+        if (!process.env.PUBLIC_TEST_ARTIFACTS) return;
+        const { data } = await cdp.send(
+          'Page.captureScreenshot',
+          { format: 'png', clip: { x: 0, y: 0, width, height: 175, scale: 1 } },
+          sessionId,
+        );
+        writeFileSync(
+          join(process.env.PUBLIC_TEST_ARTIFACTS, `header-${width}.png`),
+          Buffer.from(data, 'base64'),
+        );
+      };
+      for (const width of [768, 1280, 1440, 1638, 1920]) {
+        await cdp.send(
+          'Emulation.setDeviceMetricsOverride',
+          { width, height: 900, deviceScaleFactor: 1, mobile: false },
+          sessionId,
+        );
+        const layout = await evaluate(`(() => {
+          const row = document.querySelector('.header-container').getBoundingClientRect();
+          const brand = document.querySelector('.brand-link').getBoundingClientRect();
+          const links = [...document.querySelectorAll('.header-navigation a')];
+          const positions = links.map(link => link.getBoundingClientRect());
+          return {
+            rowWidth: row.width,
+            available: document.documentElement.clientWidth,
+            headerHeight: row.height,
+            logoWidth: brand.width,
+            centerOffset: brand.left + brand.width / 2 - document.documentElement.clientWidth / 2,
+            overlaps: positions.some((rect, i) => (i > 0 && positions[i - 1].right > rect.left) || (rect.left < brand.right && rect.right > brand.left)),
+            textSize: parseFloat(getComputedStyle(links[0]).fontSize),
+            centeredVertically: positions.every(rect => Math.abs(rect.top + rect.height / 2 - brand.top - brand.height / 2) < 1),
+            fontLoaded: [...document.fonts].some(font => font.family.includes('Tenor Sans') && font.status === 'loaded'),
+          };
+        })()`);
+        assert.ok(
+          Math.abs(layout.rowWidth - Math.min(1040, layout.available - 48)) < 1,
+          `Header width at ${width}`,
+        );
+        assert.ok(
+          Math.abs(layout.centerOffset) < 1,
+          `Centered wordmark at ${width}`,
+        );
+        assert.ok(
+          !layout.overlaps && layout.centeredVertically,
+          `Aligned navigation at ${width}`,
+        );
+        assert.ok(layout.fontLoaded, `Tenor Sans loaded at ${width}`);
+        assert.ok(layout.textSize === (width === 768 ? 14 : 18));
+        assert.equal(layout.headerHeight, 66);
+        assert.equal(layout.logoWidth, 120);
+        await captureHeader(width);
+      }
+      await cdp.send(
+        'Emulation.setDeviceMetricsOverride',
+        { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+        sessionId,
+      );
       const desktop = await snapshot();
       const names = desktop.map((group) =>
         group.links.map((link) => link.label),
       );
       assert.deepEqual(names, [
-        ['Home', 'Portfolio'],
-        ['About', 'Stories', 'Contact'],
+        ['Home', 'Portfolio', 'About'],
+        ['Stories', 'Contact'],
       ]);
       for (const group of desktop) {
         assert.deepEqual(group.overflow, ['visible', 'visible']);
@@ -377,7 +435,7 @@ test(
         );
         await cdp.send('Page.navigate', { url: `${siteOrigin}/` }, sessionId);
         await waitFor(
-          "location.pathname === '/' && document.querySelector('.mobile-menu-toggle')?.getClientRects().length > 0",
+          "location.pathname === '/' && document.readyState === 'complete' && document.querySelector('.mobile-menu-toggle')?.getClientRects().length > 0",
           'mobile menu button',
         );
         assert.deepEqual(
@@ -392,6 +450,11 @@ test(
         );
         await evaluate('window.scrollTo({ top: 210, behavior: "instant" })');
         await waitFor('scrollY > 0', 'scrollable mobile page');
+        if (width === 390) {
+          await evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
+          await captureHeader(width);
+          await evaluate("window.scrollTo({ top: 210, behavior: 'instant' })");
+        }
         const scrollBefore = await evaluate('scrollY');
         await tap('.mobile-menu-toggle');
         await waitFor(opened, 'full-screen modal');
@@ -489,9 +552,14 @@ test(
           "location.pathname === '/work' && " + closed,
           'menu closes after route navigation',
         );
+        // A reload acknowledgement can arrive while the old toggle is still clickable.
+        const beforeRefresh = await evaluate('performance.timeOrigin');
         await cdp.send('Page.reload', {}, sessionId);
         await waitFor(
-          "location.pathname === '/work' && " +
+          'performance.timeOrigin !== ' +
+            beforeRefresh +
+            ' && document.readyState === "complete" && ' +
+            "location.pathname === '/work' && " +
             closed +
             " && document.querySelector('.mobile-menu-toggle')?.getClientRects().length > 0",
           'direct route refresh',
@@ -866,9 +934,21 @@ test(
         'enquiry pending feedback',
       );
       assert.equal(await evaluate('window.enquiryAttempts'), 1);
+      assert.equal(
+        await evaluate(
+          "document.querySelector('input[autocomplete=name]').disabled",
+        ),
+        true,
+      );
       await waitFor(
         'Boolean(document.querySelector(".enquiry-form [role=alert]"))',
         'enquiry submission error',
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('input[autocomplete=name]').disabled",
+        ),
+        false,
       );
       assert.equal(
         await evaluate(
