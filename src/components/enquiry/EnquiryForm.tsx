@@ -32,13 +32,12 @@ export default function EnquiryForm({
   const [submitting, setSubmitting] = useState(false);
   const [savedPayload, setSavedPayload] = useState('');
   const [error, setError] = useState('');
-  const [edit, setEdit] = useState<{ draft: string; text: string }>();
+  const [messageOverride, setMessageOverride] = useState<string>();
   const draft = createEnquiryMessage(recipient.name, {
     category,
-    story,
     ...fields,
   });
-  const message = edit?.draft === draft ? edit.text : draft;
+  const message = messageOverride ?? draft;
   const details = { category, story, ...fields };
   const payload = JSON.stringify(details);
   const saved = savedPayload === payload;
@@ -79,10 +78,10 @@ export default function EnquiryForm({
   }
 
   return (
-    <form onSubmit={submit} className="enquiry-form">
+    <form onSubmit={submit} className="enquiry-form" aria-busy={submitting}>
       <section className="form-chapter" aria-labelledby="shoot-details-heading">
         <h2 id="shoot-details-heading">Your shoot</h2>
-        <fieldset>
+        <fieldset disabled={submitting}>
           <legend className="mb-2 text-xs font-medium">Shoot type</legend>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {categories.map((value) => (
@@ -108,6 +107,7 @@ export default function EnquiryForm({
               required
               maxLength={100}
               className="field text-sm font-normal"
+              disabled={submitting}
               value={fields.name}
               onChange={(event) => changeField('name', event.target.value)}
             />
@@ -121,6 +121,7 @@ export default function EnquiryForm({
               minLength={7}
               maxLength={30}
               className="field text-sm font-normal"
+              disabled={submitting}
               value={fields.phone}
               onChange={(event) => changeField('phone', event.target.value)}
             />
@@ -133,6 +134,7 @@ export default function EnquiryForm({
               className="field text-sm font-normal"
               required
               maxLength={100}
+              disabled={submitting}
               value={fields.city}
               onChange={(event) => changeField('city', event.target.value)}
               placeholder="e.g., Ahmedabad, Udaipur, Surat"
@@ -142,6 +144,7 @@ export default function EnquiryForm({
             Preferred date (optional)
             <input
               className="field text-sm font-normal"
+              disabled={submitting}
               value={fields.date}
               onChange={(event) => changeField('date', event.target.value)}
               type="date"
@@ -154,6 +157,7 @@ export default function EnquiryForm({
             className="field resize-y text-sm font-normal"
             rows={3}
             maxLength={600}
+            disabled={submitting}
             value={fields.requirements}
             onChange={(event) =>
               changeField('requirements', event.target.value)
@@ -167,7 +171,7 @@ export default function EnquiryForm({
         aria-labelledby="contact-preference-heading"
       >
         <h2 id="contact-preference-heading">Your studio contact</h2>
-        <fieldset>
+        <fieldset disabled={submitting}>
           <legend className="mb-2 text-xs font-medium">
             Send WhatsApp message to
           </legend>
@@ -197,16 +201,30 @@ export default function EnquiryForm({
             <label htmlFor="whatsapp-message" className="message-draft-label">
               Your WhatsApp message
             </label>
-            <span className="message-draft-recipient">
-              To: {recipient.name}
-            </span>
+            <div className="message-draft-actions">
+              <span className="message-draft-recipient">
+                To: {recipient.name}
+              </span>
+              {messageOverride !== undefined && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  className="message-draft-reset"
+                  onClick={() => setMessageOverride(undefined)}
+                  aria-label="Reset WhatsApp message using the latest enquiry details"
+                >
+                  Reset message
+                </button>
+              )}
+            </div>
           </div>
           <textarea
             id="whatsapp-message"
             className="field resize-y text-sm"
             rows={4}
+            disabled={submitting}
             value={message}
-            onChange={(event) => setEdit({ draft, text: event.target.value })}
+            onChange={(event) => setMessageOverride(event.target.value)}
           />
         </div>
       </section>

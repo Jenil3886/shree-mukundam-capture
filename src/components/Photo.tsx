@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { photoPlacements } from '../data/photoPlacements';
+import { lazy, Suspense, useState } from 'react';
+import { photoAlt, photoPlacements } from '../data/photoPlacements';
+import { bundledPhotoVariants } from '../data/photoVariants';
 import { useStudio } from './studio/studioContext';
-import PhotoEditor from './studio/PhotoEditor';
+const PhotoEditor = lazy(() => import('./studio/PhotoEditor'));
 
 function PhotoImage({
   photo,
@@ -23,43 +24,16 @@ function PhotoImage({
   className: string;
   sizes?: string;
 }) {
-  const image = useRef<HTMLImageElement>(null);
+  const variants = photo.variants?.length
+    ? photo.variants
+    : bundledPhotoVariants(photo.src);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
   const [useFallback, setUseFallback] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const element = image.current;
-    if (!element) return;
-    let timer: number | undefined;
-    const start = () => {
-      timer = window.setTimeout(
-        () => setStatus((current) => (current === 'ready' ? current : 'error')),
-        8000,
-      );
-    };
-    const observer =
-      typeof IntersectionObserver !== 'undefined'
-        ? new IntersectionObserver(
-            (entries) => {
-              if (entries.some((entry) => entry.isIntersecting)) {
-                start();
-                observer?.disconnect();
-              }
-            },
-            { rootMargin: '200px' },
-          )
-        : undefined;
-    if (observer) observer.observe(element);
-    else start();
-    return () => {
-      window.clearTimeout(timer);
-      observer?.disconnect();
-    };
-  }, [attempt, useFallback]);
   function failed() {
-    if (!useFallback && photo.src !== fallback) {
+    if (!useFallback && (photo.src !== fallback || variants?.length)) {
       setUseFallback(true);
       setStatus('loading');
     } else setStatus('error');
@@ -67,7 +41,6 @@ function PhotoImage({
   return (
     <>
       <img
-        ref={image}
         key={`${attempt}-${useFallback}`}
         src={useFallback ? fallback : photo.src}
         alt={photo.alt}
@@ -76,20 +49,20 @@ function PhotoImage({
         srcSet={
           useFallback
             ? undefined
-            : photo.variants
+            : variants
                 ?.map((variant) => `${variant.src} ${variant.width}w`)
                 .join(', ')
         }
-        sizes={photo.variants && !useFallback ? sizes : undefined}
+        sizes={variants && !useFallback ? sizes : undefined}
         loading={hero ? 'eager' : 'lazy'}
         fetchPriority={hero ? 'high' : 'auto'}
         decoding="async"
         onLoad={() => setStatus('ready')}
         onError={failed}
         style={{ objectPosition: photo.crop }}
-        className={`portfolio-image h-full w-full object-cover ${status === 'ready' || (hero && status === 'loading') ? 'opacity-100' : 'opacity-0'} ${className}`}
+        className={`portfolio-image h-full w-full object-cover ${status === 'error' ? 'opacity-0' : 'opacity-100'} ${className}`}
       />
-      {status === 'loading' && (
+      {status === 'loading' && attempt > 0 && (
         <div
           className={hero ? 'hero-photo-loading' : 'photo-placeholder'}
           role="status"
@@ -126,6 +99,7 @@ function PhotoImage({
             type="button"
             className="underline decoration-gold underline-offset-4"
             onClick={() => {
+              setUseFallback(false);
               setStatus('loading');
               setAttempt((value) => value + 1);
             }}
@@ -144,18 +118,20 @@ export default function Photo({
   editor = true,
   sizes,
   priority = false,
+  decorative = false,
 }: {
   id: string;
   className?: string;
   editor?: boolean;
   priority?: boolean;
+  decorative?: boolean;
   sizes?: string;
 }) {
   const { photos, editing, editingRequested, sessionKey } = useStudio();
   const [openFor, setOpenFor] = useState('');
   const placement = photoPlacements[id];
   const saved = photos[id];
-  const photo = saved ?? placement;
+  const photo = saved && saved.revision > 0 ? saved : placement;
 
   return (
     <div
@@ -164,9 +140,12 @@ export default function Photo({
     >
       <PhotoImage
         key={photo.src}
-        photo={photo}
+        photo={{
+          ...photo,
+          alt: decorative ? '' : photoAlt(placement, saved),
+        }}
         fallback={placement.src}
-        hero={priority || id === 'home:hero'}
+        hero={priority}
         className={className}
         sizes={sizes ?? placement.sizes}
       />
@@ -184,12 +163,14 @@ export default function Photo({
         editingRequested &&
         editor &&
         saved && (
-          <PhotoEditor
-            placement={placement}
-            current={saved}
-            active={editing}
-            onClose={() => setOpenFor('')}
-          />
+          <Suspense fallback={null}>
+            <PhotoEditor
+              placement={placement}
+              current={saved}
+              active={editing}
+              onClose={() => setOpenFor('')}
+            />
+          </Suspense>
         )}
     </div>
   );

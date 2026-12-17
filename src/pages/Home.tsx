@@ -3,18 +3,26 @@ import Photo from '../components/Photo';
 import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
 import { stories } from '../data/portfolio';
 
-const openingStories = [stories[1], stories[0], stories[2], stories[3], stories[4], stories[5], stories[6], stories[7]];
+const openingStories = [stories[1], stories[0], stories[2], stories[3], stories[4], stories[5]];
+const openingSizes = [
+  '(max-width: 767px) 50vw, 33vw',
+  '(max-width: 767px) 25vw, 17vw',
+  '(max-width: 767px) 25vw, 33vw',
+  '(max-width: 767px) 50vw, 17vw',
+  '(max-width: 767px) 50vw, 17vw',
+  '(max-width: 767px) 50vw, 33vw',
+];
 const featuredStories = [stories[1], stories[3], stories[2]];
 const moments = [stories[6], stories[7], stories[4], stories[0], stories[2], stories[3], stories[5], stories[1]].filter(Boolean);
 
 export default function Home() {
   return (
-    <main className="new-home" id="main-content">
+    <main id="main-content" tabIndex={-1} className="new-home">
       <section className="mosaic-opening" aria-labelledby="home-heading">
         <div className="opening-mosaic" aria-hidden="true">
           {openingStories.map((story, index) => (
             <div className={`opening-frame opening-frame-${index + 1}`} key={story.slug}>
-              <Photo id={storyCoverId(story.slug)} editor={false} priority={index < 3} sizes="(max-width: 767px) 50vw, 30vw" />
+              <Photo id={storyCoverId(story.slug)} editor={false} priority={index === 0} decorative sizes={openingSizes[index]} />
             </div>
           ))}
         </div>

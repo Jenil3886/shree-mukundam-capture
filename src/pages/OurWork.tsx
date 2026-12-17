@@ -6,7 +6,7 @@ import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
 import Photo from '../components/Photo';
 import { categories, findCategory, stories } from '../data/portfolio';
 
-export default function OurWork() {
+export default function OurWork({ editorial = false }: { editorial?: boolean }) {
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState<number>();
   const active = findCategory(params.get('category'));
@@ -19,18 +19,19 @@ export default function OurWork() {
   }));
 
   return (
-    <main className="portfolio-page flex-1">
+    <main id="main-content" tabIndex={-1} className={'portfolio-page flex-1' + (editorial ? ' editorial-story-index' : '')}>
       <header className="work-masthead">
-        <div className="work-masthead-image"><Photo id={collectionPhotoId(active ?? 'Wedding')} editor={false} priority sizes="100vw" /></div>
+        <div className="work-masthead-image"><Photo id={collectionPhotoId(active ?? 'Wedding')} editor={false} decorative priority sizes="100vw" /></div>
         <div className="work-masthead-shade" aria-hidden="true" />
         <div className="page-shell">
-          <p className="kicker">The collected stories</p>
+          <p className="kicker">{editorial ? 'Behind the photographs' : 'The collected stories'}</p>
           <h1 className="editorial-title">
-            Our <em>Work</em>
+            {editorial ? <>Photo <em>Stories</em></> : <>Our <em>Work</em></>}
           </h1>
           <p>
-            Portraits, celebrations and places. A collection of moments we keep
-            coming back to.
+            {editorial
+              ? 'Read about the people, places and wedding traditions behind each photo story.'
+              : 'Browse the photography portfolio by wedding, portrait or travel collection.'}
           </p>
         </div>
       </header>

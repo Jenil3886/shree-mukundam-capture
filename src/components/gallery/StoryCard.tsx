@@ -21,7 +21,10 @@ export default function StoryCard({
   return (
     <article className={`story-card frame-${frame}`} data-reveal>
       <div className="story-card-photo">
-        <Photo id={storyCoverId(story.slug)} />
+        <Photo
+          id={storyCoverId(story.slug)}
+          sizes="(max-width: 1050px) 45vw, 30vw"
+        />
         {onView && (
           <button
             className="photo-expand"

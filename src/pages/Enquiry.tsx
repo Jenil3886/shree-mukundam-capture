@@ -25,7 +25,7 @@ export default function Enquiry() {
   if (publicEnquiry) publicEnquiry.search = params.toString();
 
   return (
-    <main className="enquiry-page flex-1">
+    <main id="main-content" tabIndex={-1} className="enquiry-page flex-1">
       <header className="booking-opening">
         <div className="booking-title">
           <div>
@@ -46,6 +46,7 @@ export default function Enquiry() {
       </header>
       <div className="booking-workspace page-shell">
         <section className="booking-form" aria-label="Your enquiry">
+          <p className="mb-4 text-sm text-on-muted">Tell us if you’re planning a wedding, engagement, pre-wedding portrait session or another event. You can also ask about candid photography and cinematic wedding films.</p>
           {storyTitle && (
             <article className="flex items-center justify-between gap-3 rounded-sm border border-outline bg-surface-card p-4">
               <div className="flex min-w-0 items-center gap-3">

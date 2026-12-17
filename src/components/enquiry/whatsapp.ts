@@ -2,7 +2,8 @@ import type { Category } from '../../data/portfolio';
 
 export type ShootDetails = {
   category: Category;
-  story?: string;
+  name: string;
+  phone: string;
   city: string;
   date: string;
   requirements: string;
@@ -12,23 +13,56 @@ export function createEnquiryMessage(
   name: string,
   details: ShootDetails,
 ): string {
-  const lines = [
-    `Hello ${name}, I’m enquiring about a ${details.category.toLowerCase()} shoot.`,
+  const firstName = name.trim().split(/\s+/)[0] || name.trim();
+  const fields: Array<[string, string]> = [
+    ['Name', details.name],
+    ['Phone', details.phone],
+    ['Shoot Type', details.category],
+    ['Location', details.city],
+    ['Preferred Date', formatPreferredDate(details.date)],
+    ['Shoot Details', details.requirements],
   ];
-  const fields = [
-    ['Story', details.story],
-    ['City', details.city],
-    ['Preferred date', details.date],
-    ['Requirements', details.requirements],
+  const providedFields = fields.flatMap(([label, input]) => {
+    const value = input.trim();
+    return value ? [`*${label}:* ${value}`] : [];
+  });
+  const paragraphs = [
+    `Hello ${firstName},`,
+    'I came across Shree Capture and would love to know more about your photography services.',
   ];
 
-  for (const [label, input] of fields) {
-    const value = input?.trim();
-    if (value) lines.push(`${label}: ${value}`);
+  if (providedFields.length) {
+    paragraphs.push(
+      `Here are my shoot requirements:\n\n${providedFields.join('\n')}`,
+    );
   }
 
-  lines.push('Please share availability and next steps. Thank you!');
-  return lines.join('\n');
+  paragraphs.push(
+    "I'd love to know about your availability, packages, and how we can take this forward.",
+    'Looking forward to connecting with you!',
+    '_Enquiry via Shree Capture Website_',
+  );
+  return paragraphs.join('\n\n');
+}
+
+function formatPreferredDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return '';
+  const [, year, month, day] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (
+    date.getFullYear() !== Number(year) ||
+    date.getMonth() !== Number(month) - 1 ||
+    date.getDate() !== Number(day)
+  ) {
+    return '';
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
 }
 
 export function createWhatsAppUrl(phone: string, message: string): string {

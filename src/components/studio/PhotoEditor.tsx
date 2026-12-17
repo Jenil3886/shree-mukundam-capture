@@ -94,7 +94,7 @@ export default function PhotoEditor({
         event.preventDefault();
         if (!busy) onClose();
       }}
-      className="max-h-[90vh] w-[calc(100%-32px)] max-w-3xl overflow-auto rounded-sm border border-outline bg-ivory p-5 text-espresso backdrop:bg-espresso/70 md:p-8"
+      className="max-h-[90dvh] w-[calc(100%-32px)] max-w-3xl overflow-auto overscroll-contain rounded-sm border border-outline bg-ivory p-5 text-espresso backdrop:bg-espresso/70 md:p-8"
     >
       <h2 id={titleId} className="heading-serif text-3xl">
         Replace photo

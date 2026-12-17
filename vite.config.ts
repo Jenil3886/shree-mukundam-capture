@@ -1,11 +1,15 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { prerender } from './scripts/prerender.ts';
+import { previewSeo } from './scripts/previewSeo.ts';
 
 const proxy = { '/api': 'http://127.0.0.1:3001' };
 
 export default defineConfig({
   plugins: [
     react(),
+    prerender(),
+    previewSeo(),
     {
       name: 'public-release-info',
       apply: 'build',

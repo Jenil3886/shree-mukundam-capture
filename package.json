@@ -10,7 +10,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "test:header-hover": "node --test tests/header-hover-regression.mjs"
+    "test:header-hover": "node --test tests/header-hover-regression.mjs",
+    "test:seo": "node --test tests/seo-regression.mjs",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

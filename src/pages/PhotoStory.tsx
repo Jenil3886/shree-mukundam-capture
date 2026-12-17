@@ -38,7 +38,7 @@ function StoryFeature({ story }: { story: Story }) {
   const enquiry = `/enquiry?${new URLSearchParams({ category: story.category, story: story.title })}`;
 
   return (
-    <main className="story-page flex-1">
+    <main id="main-content" tabIndex={-1} className="story-page flex-1">
       <header
         className={`feature-opening ${story.frame === 'portrait' ? 'feature-portrait' : ''}`}
       >
@@ -95,6 +95,7 @@ function StoryFeature({ story }: { story: Story }) {
               <Photo
                 id={storyCoverId(item.slug)}
                 editor={false}
+                decorative
                 sizes="(max-width: 767px) 45vw, 28vw"
               />
             </div>
