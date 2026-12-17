@@ -20,11 +20,21 @@ jobs:
           cache: npm
       - run: npm ci --include=dev
       - run: npm run lint && npm run typecheck
-      - run: npm run build && npm run test:header-hover
+      - run: npm run build
         env:
           VITE_API_BASE_URL: https://shree-capture-api.onrender.com/api
           RENDER_EXTERNAL_HOSTNAME: shree-capture.onrender.com
           RENDER_GIT_COMMIT: ${{ github.sha }}
+      - name: Verify navigation against the production build
+        env:
+          PUBLIC_SITE_URL: http://127.0.0.1:5175
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          test -x "$CHROME_BIN"
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5175 --strictPort &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          npm run test:header-hover
 
   deploy-editor:
     needs: verify
@@ -43,7 +53,12 @@ jobs:
             echo '::error::Set RENDER_STUDIO_DEPLOY_HOOK to the canonical API Web Service deploy hook.'
             exit 1
           fi
-          curl -fsS --max-time 30 --request POST "$RENDER_DEPLOY_HOOK" --output /dev/null
+          # A backend release or a simultaneous Studio release can already
+          # have packaged this exact portfolio revision.
+          if ! hosted=$(curl -fsS --max-time 10 https://shree-capture-api.onrender.com/build-info.json) ||
+            ! jq -e --arg sha "$GITHUB_SHA" '.portfolioCommit == $sha' <<< "$hosted" >/dev/null; then
+            curl -fsS --max-time 30 --request POST "$RENDER_DEPLOY_HOOK" --output /dev/null
+          fi
           for ((attempt=1; attempt<=50; attempt++)); do
             if hosted=$(curl -fsS --max-time 10 https://shree-capture-api.onrender.com/build-info.json) &&
               public=$(curl -fsS --max-time 10 "https://shree-capture.onrender.com/build-info.json?release=$GITHUB_SHA") &&
