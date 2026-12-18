@@ -47,15 +47,8 @@ function StoryFeature({ story }: { story: Story }) {
             id={cover.id}
             sizes="(max-width: 767px) 100vw, 75vw"
             priority
+            viewer={{ title, onOpen: () => setOpen(0) }}
           />
-          <button
-            type="button"
-            className="photo-expand"
-            aria-label={`View photograph: ${title}`}
-            onClick={() => setOpen(0)}
-          >
-            ⤢
-          </button>
         </div>
         <div className="feature-heading">
           <Link className="text-action" to={work}>

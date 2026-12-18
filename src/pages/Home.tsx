@@ -1,3 +1,5 @@
+import { HomeAboutEditorial } from '../components/AboutEditorial';
+import { getAboutStory } from '../data/aboutStory';
 import { Link } from 'react-router-dom';
 import Photo from '../components/Photo';
 import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
@@ -16,6 +18,7 @@ const featuredStories = [stories[1], stories[3], stories[2]];
 const moments = [stories[6], stories[7], stories[4], stories[0], stories[2], stories[3], stories[5], stories[1]].filter(Boolean);
 
 export default function Home() {
+  const { visible: showAboutStory } = getAboutStory();
   return (
     <main id="main-content" tabIndex={-1} className="new-home">
       <section className="mosaic-opening" aria-labelledby="home-heading">
@@ -48,7 +51,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="home-introduction" id="about">
+      {showAboutStory ? <HomeAboutEditorial /> : <section className="home-introduction" id="about">
         <figure className="introduction-image">
           <Photo id="home:hero" editor={false} sizes="(max-width: 767px) 90vw, 35vw" />
           <figcaption>A quiet moment before the day begins</figcaption>
@@ -60,7 +63,7 @@ export default function Home() {
           <Link className="editorial-link" to="/about">A little about the studio <span aria-hidden="true">↗</span></Link>
           <span className="signature-word">Shree Capture</span>
         </div>
-      </section>
+      </section>}
 
       <section className="home-stories" id="selected-stories">
         <header className="section-title-row">

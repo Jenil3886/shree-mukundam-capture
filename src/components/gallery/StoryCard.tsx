@@ -24,17 +24,8 @@ export default function StoryCard({
         <Photo
           id={storyCoverId(story.slug)}
           sizes="(max-width: 1050px) 45vw, 30vw"
+          viewer={onView ? { title, onOpen: onView } : undefined}
         />
-        {onView && (
-          <button
-            className="photo-expand"
-            type="button"
-            onClick={onView}
-            aria-label={`View photograph: ${title}`}
-          >
-            ⤢
-          </button>
-        )}
       </div>
       <div className="story-card-copy">
         <p className="kicker">

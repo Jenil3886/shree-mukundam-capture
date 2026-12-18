@@ -1,3 +1,4 @@
+import { approvedAboutStory } from '../data/aboutStory';
 import {
   studioContacts,
   studioEmail,
@@ -20,6 +21,8 @@ if (origin.protocol !== 'https:' || origin.href !== origin.origin + '/') {
 const absolute = (path: string) => new URL(path, origin).href;
 const organization = absolute('/#studio');
 const website = absolute('/#website');
+
+const approvedAbout = approvedAboutStory();
 
 const pages = {
   '/': {
@@ -44,10 +47,13 @@ const pages = {
     label: 'Stories',
   },
   '/about': {
-    title: 'About Our Photography Studio',
+    title: approvedAbout?.seo.title ?? 'About Our Photography Studio',
     description:
+      approvedAbout?.seo.description ??
       'Meet Shree Capture, an India-based photography studio drawn to candid gestures, natural light and the people behind each celebration.',
-    image: photoPlacements[storyCoverId('stone-courtyard-artisan')],
+    image:
+      approvedAbout?.hero ??
+      photoPlacements[storyCoverId('stone-courtyard-artisan')],
     label: 'About',
   },
   '/enquiry': {
@@ -77,7 +83,7 @@ export function normalizePath(path: string) {
 
 export function headTags(
   pathname: string,
-  { privateBuild = false, editing = false } = {},
+  { privateBuild = false, editing = false, aboutPreview = false } = {},
 ): HeadTag[] {
   const path = normalizePath(pathname);
   const login = path === privateLogin;
@@ -93,6 +99,9 @@ export function headTags(
     tag: 'title',
     text: description + ' | ' + studioName,
   });
+  if (aboutPreview) {
+    return [title('About Story Preview'), meta('robots', 'noindex, nofollow')];
+  }
   if (privateBuild || editing || login || (!page && !story)) {
     return [
       title(

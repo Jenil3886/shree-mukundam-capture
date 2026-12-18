@@ -1,0 +1,235 @@
+.brothers-editorial {
+  --heritage-gold: #795624;
+  --heritage-rule: #bdab90;
+  --heritage-spacing: clamp(48px, 6vw, 94px);
+}
+.brothers-shell {
+  width: min(1280px, calc(100% - var(--gutter) * 2));
+  margin-inline: auto;
+}
+.brothers-editorial h1,
+.brothers-editorial h2,
+.brothers-editorial h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+}
+.brothers-editorial h1 {
+  font-size: clamp(37px, 4.55vw, 65px);
+  line-height: 1.01;
+}
+.brothers-editorial h2 {
+  font-size: clamp(33px, 4vw, 60px);
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.brothers-editorial em {
+  font-weight: 400;
+}
+.brothers-editorial .editorial-overline {
+  margin: 0 0 15px;
+  color: var(--heritage-gold);
+  font-size: 11px;
+}
+.brothers-copy {
+  min-width: 0;
+}
+.brothers-copy
+  > p:not(.editorial-overline, .brothers-story-year, .brothers-art-note) {
+  max-width: 56ch;
+  margin-block: 16px 0;
+  color: var(--muted);
+  font-size: clamp(15px, 1.25vw, 18px);
+  line-height: 1.65;
+}
+.brothers-editorial .editorial-link {
+  min-height: 44px;
+  font-size: 11px;
+}
+.brothers-home .editorial-link {
+  margin-top: 14px;
+}
+.brothers-hero,
+.brothers-home {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 66px);
+  padding-block: clamp(38px, 5.3vw, 84px);
+}
+.brothers-home {
+  max-width: 1100px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+}
+.brothers-image {
+  margin: 0;
+  min-width: 0;
+}
+.brothers-image picture,
+.brothers-image img {
+  display: block;
+  width: 100%;
+}
+.brothers-image img {
+  height: auto;
+}
+.brothers-image figcaption,
+.brothers-art-note {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.brothers-image figcaption {
+  text-align: end;
+}
+.brothers-editorial .brothers-copy > .brothers-established {
+  padding-inline-start: 11px;
+  border-inline-start: 1px solid var(--heritage-rule);
+  color: var(--heritage-gold);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.brothers-story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: clamp(23px, 6vw, 98px);
+  padding-block: var(--heritage-spacing);
+  border-block: 1px solid var(--line);
+}
+.brothers-story-year {
+  margin: clamp(12px, 2vw, 29px) 0 0;
+  color: #95713e;
+  font: 400 clamp(58px, 8vw, 122px)/0.87 var(--display);
+  letter-spacing: -0.06em;
+}
+.brothers-story-text > p:first-child {
+  margin-top: 0;
+}
+.brothers-meet {
+  padding-block: var(--heritage-spacing);
+}
+.brothers-meet header {
+  margin-bottom: clamp(20px, 3vw, 36px);
+}
+.brothers-portraits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 45px);
+}
+.brothers-portraits article {
+  min-width: 0;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.brothers-portraits picture {
+  aspect-ratio: 4 / 5;
+  background: #eee3d1;
+}
+.brothers-portraits img {
+  height: 100%;
+  object-fit: contain;
+}
+.brothers-profile h3 {
+  margin-block: 15px 5px;
+  font-size: clamp(32px, 3.2vw, 49px);
+  line-height: 1.06;
+}
+.brothers-profile p,
+.brothers-profile blockquote {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.brothers-editorial .brothers-profile .editorial-overline {
+  margin-block: 0 9px;
+}
+.brothers-belief {
+  padding-block: var(--heritage-spacing);
+  color: #f7f0e5;
+  background: #2b2621;
+}
+.brothers-editorial .brothers-belief .editorial-overline {
+  color: #e1bd82;
+}
+.brothers-belief .brothers-copy > p:last-child,
+.brothers-principles p {
+  color: #e1d7cb;
+}
+.brothers-principles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 4vw, 56px);
+  margin: clamp(23px, 3.3vw, 46px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.brothers-principles li {
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid #927748;
+}
+.brothers-principles h3 {
+  font-size: clamp(24px, 2.6vw, 36px);
+  line-height: 1.1;
+}
+.brothers-principles p {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.brothers-invitation {
+  padding-block: var(--heritage-spacing);
+  text-align: center;
+  background: var(--paper-deep);
+}
+.brothers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  margin-top: 22px;
+}
+.public-workspace:has(.brothers-page) .footer-cta {
+  display: none;
+}
+@media (700px <= width <= 900px) {
+  .brothers-hero {
+    grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr);
+  }
+  .brothers-editorial h1 {
+    font-size: clamp(35px, 4.5vw, 40px);
+  }
+}
+@media (max-width: 699px) {
+  .brothers-hero,
+  .brothers-home,
+  .brothers-story,
+  .brothers-portraits,
+  .brothers-principles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brothers-editorial h1 {
+    font-size: clamp(37px, 9vw, 53px);
+  }
+  .brothers-hero,
+  .brothers-home {
+    padding-block: 32px 42px;
+  }
+  .brothers-portraits article {
+    width: min(100%, 390px);
+  }
+  .brothers-image figcaption {
+    text-align: start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brothers-editorial a {
+    transition: none;
+  }
+}

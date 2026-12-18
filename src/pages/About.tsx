@@ -1,8 +1,12 @@
+import { AboutEditorial } from '../components/AboutEditorial';
+import { getAboutStory } from '../data/aboutStory';
 import { Link } from 'react-router-dom';
 import Photo from '../components/Photo';
 import { studioContacts, formatPhone, studioEmail, studioInstagram } from '../data/contacts';
 
 export default function About() {
+  const { visible } = getAboutStory();
+  if (visible) return <AboutEditorial />;
   return (
     <main id="main-content" tabIndex={-1} className="about-page">
       <section className="about-opening">

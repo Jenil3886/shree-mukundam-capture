@@ -4,12 +4,15 @@ import { bundledPhotoVariants } from '../data/photoVariants';
 import { useStudio } from './studio/studioContext';
 const PhotoEditor = lazy(() => import('./studio/PhotoEditor'));
 
+type ViewerTrigger = { title: string; onOpen: () => void };
+
 function PhotoImage({
   photo,
   fallback,
   hero,
   className,
   sizes,
+  viewer,
 }: {
   photo: {
     src: string;
@@ -23,6 +26,7 @@ function PhotoImage({
   hero: boolean;
   className: string;
   sizes?: string;
+  viewer?: ViewerTrigger;
 }) {
   const variants = photo.variants?.length
     ? photo.variants
@@ -38,30 +42,46 @@ function PhotoImage({
       setStatus('loading');
     } else setStatus('error');
   }
+  const image = (
+    <img
+      key={`${attempt}-${useFallback}`}
+      src={useFallback ? fallback : photo.src}
+      alt={photo.alt}
+      width={photo.width ?? 1500}
+      height={photo.height ?? 1000}
+      srcSet={
+        useFallback
+          ? undefined
+          : variants
+              ?.map((variant) => `${variant.src} ${variant.width}w`)
+              .join(', ')
+      }
+      sizes={variants && !useFallback ? sizes : undefined}
+      loading={hero ? 'eager' : 'lazy'}
+      fetchPriority={hero ? 'high' : 'auto'}
+      decoding="async"
+      onLoad={() => setStatus('ready')}
+      onError={failed}
+      style={{ objectPosition: photo.crop }}
+      className={`portfolio-image h-full w-full object-cover ${status === 'error' ? 'opacity-0' : 'opacity-100'} ${className}`}
+    />
+  );
   return (
     <>
-      <img
-        key={`${attempt}-${useFallback}`}
-        src={useFallback ? fallback : photo.src}
-        alt={photo.alt}
-        width={photo.width ?? 1500}
-        height={photo.height ?? 1000}
-        srcSet={
-          useFallback
-            ? undefined
-            : variants
-                ?.map((variant) => `${variant.src} ${variant.width}w`)
-                .join(', ')
-        }
-        sizes={variants && !useFallback ? sizes : undefined}
-        loading={hero ? 'eager' : 'lazy'}
-        fetchPriority={hero ? 'high' : 'auto'}
-        decoding="async"
-        onLoad={() => setStatus('ready')}
-        onError={failed}
-        style={{ objectPosition: photo.crop }}
-        className={`portfolio-image h-full w-full object-cover ${status === 'error' ? 'opacity-0' : 'opacity-100'} ${className}`}
-      />
+      {viewer ? (
+        <button
+          type="button"
+          className="photo-trigger"
+          aria-label={`View photograph: ${viewer.title}`}
+          aria-haspopup="dialog"
+          disabled={status === 'error'}
+          onClick={viewer.onOpen}
+        >
+          {image}
+        </button>
+      ) : (
+        image
+      )}
       {status === 'loading' && attempt > 0 && (
         <div
           className={hero ? 'hero-photo-loading' : 'photo-placeholder'}
@@ -119,6 +139,7 @@ export default function Photo({
   sizes,
   priority = false,
   decorative = false,
+  viewer,
 }: {
   id: string;
   className?: string;
@@ -126,6 +147,7 @@ export default function Photo({
   priority?: boolean;
   decorative?: boolean;
   sizes?: string;
+  viewer?: ViewerTrigger;
 }) {
   const { photos, editing, editingRequested, sessionKey } = useStudio();
   const [openFor, setOpenFor] = useState('');
@@ -148,6 +170,7 @@ export default function Photo({
         hero={priority}
         className={className}
         sizes={sizes ?? placement.sizes}
+        viewer={viewer}
       />
       {editing && editor && saved && (
         <button
