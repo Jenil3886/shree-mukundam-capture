@@ -23,15 +23,10 @@ export default function StoryGallery({
           className={`sequence-frame ${frame.fullWidth ? 'sequence-wide' : ''} ${frame.portrait ? 'sequence-portrait' : ''} ${frame.compactDesktop ? 'sequence-compact' : ''}`}
         >
           <div className="sequence-image">
-            <Photo id={frame.id} />
-            <button
-              type="button"
-              className="photo-expand"
-              aria-label={`View photograph: ${frame.title}`}
-              onClick={() => onView(index)}
-            >
-              ⤢
-            </button>
+            <Photo
+              id={frame.id}
+              viewer={{ title: frame.title, onOpen: () => onView(index) }}
+            />
           </div>
           {frame.caption && <figcaption>{frame.caption}</figcaption>}
         </figure>

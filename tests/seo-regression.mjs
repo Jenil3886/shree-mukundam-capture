@@ -1,7 +1,7 @@
 /* global fetch, URL */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { access, readFile } from 'node:fs/promises';
+import { access, readFile, readdir } from 'node:fs/promises';
 import { preview } from 'vite';
 import { stories } from '../src/data/portfolio.ts';
 
@@ -160,4 +160,24 @@ test('public preview serves success, redirect and error status codes', async (t)
   });
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get('location'), '/work?category=wedding');
+});
+
+test('the built site keeps the public About content while the redesign awaits approval', async () => {
+  const home = await artifact('/index.html');
+  const about = await artifact('/about/index.html');
+  const builtAssets = await readdir(new URL('assets/', dist));
+  assert.ok(
+    builtAssets.every(
+      (name) => !/^(courtyard|prince|darshan|jenil)-\d+-/.test(name),
+    ),
+  );
+  assert.match(home, /A little about the studio/);
+  assert.match(about, /Made with a sense of <em>wonder\.<\/em>/);
+  for (const html of [home, about]) {
+    assert.doesNotMatch(
+      html,
+      /Photo awaiting owner approval|Profile awaiting approval|aboutReview=1|Cinematographer &amp; Video Editor|EST\. 2026|Conceptual illustration|Different perspectives/,
+    );
+    assert.doesNotMatch(html, /"@type"\s*:\s*"Person"/);
+  }
 });

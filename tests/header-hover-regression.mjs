@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
-import { preview } from 'vite';
+import { createServer, preview } from 'vite';
 
 const chromeCandidates = [
   process.env.CHROME_BIN,
@@ -184,8 +184,8 @@ test(
         if (exceptionDetails) throw new Error(exceptionDetails.text);
         return result.value;
       };
-      async function waitFor(condition, description) {
-        const deadline = Date.now() + 8000;
+      async function waitFor(condition, description, timeout = 8000) {
+        const deadline = Date.now() + timeout;
         while (Date.now() < deadline) {
           if (await evaluate(condition)) return;
           await delay(80);
@@ -377,7 +377,7 @@ test(
         'keyboard navigation to Contact',
       );
 
-      const tap = async (selector) => {
+      const tap = async (selector, insetX = 0.5, insetY = 0.5) => {
         if (selector === '.mobile-menu-toggle') {
           await evaluate(
             "Promise.allSettled(document.querySelector('#public-navigation').getAnimations().map(animation => animation.finished)).then(() => true)",
@@ -385,7 +385,7 @@ test(
         }
         const point = await evaluate(`(() => {
           const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
-          return { x: x + width / 2, y: y + height / 2 };
+          return { x: x + width * ${insetX}, y: y + height * ${insetY} };
         })()`);
         await cdp.send(
           'Input.dispatchTouchEvent',
@@ -739,13 +739,88 @@ test(
         "location.pathname.startsWith('/story/') && Boolean(document.querySelector('.story-page'))",
         'story navigation after Forward',
       );
+      for (const [path, width, height] of [
+        ['/work', 1440, 900],
+        ['/stories', 820, 844],
+      ]) {
+        await cdp.send(
+          'Emulation.setDeviceMetricsOverride',
+          { width, height, deviceScaleFactor: 1, mobile: width < 1000 },
+          sessionId,
+        );
+        await cdp.send('Page.navigate', { url: siteOrigin + path }, sessionId);
+        const selector = '.story-card-photo .photo-trigger';
+        await waitFor(
+          `location.pathname === ${JSON.stringify(path)} && history.scrollRestoration === "manual" && Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+          path + ' interactive full-image gallery trigger',
+        );
+        const title = await evaluate(`(() => {
+          const trigger = document.querySelector(${JSON.stringify(selector)});
+          trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+          return trigger.closest('article').querySelector('h2').textContent.trim();
+        })()`);
+        assert.equal(
+          await evaluate(
+            `document.querySelector(${JSON.stringify(selector)}).getAttribute('aria-label')`,
+          ),
+          'View photograph: ' + title,
+        );
+        assert.equal(
+          await evaluate(
+            "document.querySelectorAll('.photo-expand, .photo-trigger button, .photo-trigger a').length",
+          ),
+          0,
+        );
+        if (width === 1440) {
+          await evaluate(
+            "document.querySelector('.work-filters button:last-of-type').focus()",
+          );
+          await key('Tab', 9);
+          assert.ok(
+            await evaluate(
+              `document.activeElement.matches(${JSON.stringify(selector + ':focus-visible')})`,
+            ),
+          );
+          await evaluate(
+            "document.activeElement.scrollIntoView({ block: 'center', behavior: 'instant' })",
+          );
+          const { x, y } = await evaluate(`(() => {
+            const bounds = document.activeElement.getBoundingClientRect();
+            return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+          })()`);
+          for (const type of ['mousePressed', 'mouseReleased']) {
+            await cdp.send(
+              'Input.dispatchMouseEvent',
+              { type, x, y, button: 'left', clickCount: 1 },
+              sessionId,
+            );
+          }
+        } else {
+          await tap(selector, 0.95, 0.08);
+        }
+        await waitFor(
+          `document.querySelector('.photo-viewer:modal .viewer-bar p span')?.textContent.trim() === ${JSON.stringify(title)}`,
+          path + ' correct photograph opens from its image',
+        );
+        await key('ArrowRight', 39);
+        await waitFor(
+          `document.querySelector('.viewer-bar p span')?.textContent !== ${JSON.stringify(title)}`,
+          'keyboard advances the gallery',
+        );
+        await key('Escape', 27);
+        await waitFor(
+          "!document.querySelector('.photo-viewer:modal')",
+          'gallery closes',
+        );
+      }
+
       await cdp.send(
         'Page.navigate',
         { url: siteOrigin + '/story/outdoor-portraits' },
         sessionId,
       );
       await waitFor(
-        'Boolean(document.querySelector(".photo-expand"))',
+        'history.scrollRestoration === "manual" && Boolean(document.querySelector(".photo-trigger"))',
         'story photo control',
       );
       for (const [width, height] of [
@@ -763,12 +838,16 @@ test(
           sessionId,
         );
         await evaluate(
-          'document.querySelector(".photo-expand").scrollIntoView({ block: "center" })',
+          'document.querySelector(".feature-image .photo-trigger").scrollIntoView({ block: "center", behavior: "instant" })',
         );
-        await tap('.photo-expand');
+        await tap(
+          '.feature-image .photo-trigger',
+          width === 320 ? 0.5 : 0.94,
+          0.5,
+        );
         await waitFor(
           'Boolean(document.querySelector(".photo-viewer:modal"))',
-          'modal photograph',
+          width + 'px story photograph modal',
         );
         assert.ok(
           await evaluate(`(() => {
@@ -849,7 +928,7 @@ test(
         );
         await key('Escape', 27);
         await waitFor(
-          '!document.querySelector(".photo-viewer:modal") && document.activeElement.matches(".photo-expand")',
+          '!document.querySelector(".photo-viewer:modal") && document.activeElement.matches(".photo-trigger")',
           'photo viewer closing and restoring focus',
         );
       }
@@ -961,6 +1040,160 @@ test(
         'document.querySelector(".enquiry-form .form-submit")?.textContent.includes("Enquiry saved")',
         'enquiry success with WhatsApp action',
       );
+      // Vite preview sets NODE_ENV for the built-site checks above.
+      // Start the dev check with the same mode as a normal Vite invocation.
+      const previousMode = process.env.NODE_ENV;
+      let development;
+      try {
+        process.env.NODE_ENV = 'development';
+        development = await createServer({
+          cacheDir: join(profile, 'vite-dev'),
+          server: { host: '127.0.0.1', port: 0, hmr: false },
+        });
+        await development.listen();
+        const local =
+          'http://127.0.0.1:' + development.httpServer.address().port;
+        const hasArtwork = (name) =>
+          existsSync(
+            new URL(
+              `../src/data/about-review-local/heritage/${name}.webp`,
+              import.meta.url,
+            ),
+          );
+        const localAboutHtml = await (await fetch(local + '/about')).text();
+        if (hasArtwork('courtyard-360')) {
+          assert.match(
+            localAboutHtml,
+            /rel="preload" as="image" imagesrcset="[^"]*courtyard-360\.webp/,
+          );
+        }
+        for (const width of [1440, 390]) {
+          await cdp.send(
+            'Emulation.setDeviceMetricsOverride',
+            {
+              width,
+              height: 900,
+              deviceScaleFactor: 1,
+              mobile: width < 768,
+            },
+            sessionId,
+          );
+          await cdp.send('Page.navigate', { url: local + '/' }, sessionId);
+          await waitFor(
+            `location.origin === ${JSON.stringify(local)} && Boolean(document.querySelector('#brothers-home-title'))`,
+            'local founder introduction without query parameters',
+            20000,
+          );
+          if (width < 768) {
+            await evaluate(
+              "document.querySelector('.mobile-menu-toggle').click()",
+            );
+            await waitFor(
+              "document.querySelector('#public-navigation')?.open",
+              'local mobile menu',
+            );
+          }
+          await evaluate(`[...document.querySelectorAll('header a[href="/#about"], #public-navigation a[href="/#about"]')]
+            .find(a => a.getClientRects().length).click()`);
+          await waitFor(
+            "location.hash === '#about' && location.search === ''",
+            'local About anchor',
+          );
+          assert.match(
+            await evaluate("document.querySelector('#about').innerText"),
+            /Three brothers\.\s+One vision\./,
+          );
+          assert.match(
+            await evaluate("document.querySelector('#about').innerText"),
+            /creative storytelling together since 2026/i,
+          );
+          assert.equal(
+            await evaluate(
+              "document.querySelectorAll('#about img[alt*=courtyard][loading=lazy]').length",
+            ),
+            Number(hasArtwork('courtyard-360')),
+          );
+          await evaluate(
+            `document.querySelector('#about a[href="/about"]').click()`,
+          );
+          await waitFor(
+            "location.pathname === '/about' && location.search === '' && Boolean(document.querySelector('#brothers-title'))",
+            'plain local About route',
+          );
+          for (let pass = 0; pass < 2; pass++) {
+            if (pass) {
+              const previousLoad = await evaluate('performance.timeOrigin');
+              await cdp.send('Page.reload', {}, sessionId);
+              await waitFor(
+                `performance.timeOrigin !== ${previousLoad} && Boolean(document.querySelector('#brothers-title')) && document.readyState === 'complete'`,
+                'local About refresh',
+              );
+            }
+            assert.match(
+              await evaluate(
+                "document.querySelector('#brothers-title').innerText",
+              ),
+              /Three brothers\.\s+One vision\.\s+Countless stories\./,
+            );
+            assert.deepEqual(
+              await evaluate(
+                "[...document.querySelectorAll('.brothers-profile h3')].map(h => h.textContent)",
+              ),
+              ['Prince', 'Darshan', 'Jenil'],
+            );
+            assert.deepEqual(
+              await evaluate(
+                "[...document.querySelectorAll('.brothers-principles h3')].map(h => h.textContent)",
+              ),
+              [
+                'Authentic moments',
+                'Thoughtful storytelling',
+                'Personal connection',
+              ],
+            );
+            assert.equal(
+              await evaluate(
+                "document.querySelectorAll('.brothers-hero img[fetchpriority=high][alt*=courtyard]').length",
+              ),
+              Number(hasArtwork('courtyard-360')),
+            );
+            assert.deepEqual(
+              await evaluate(
+                "[...document.querySelectorAll('.brothers-portraits img[loading=lazy]')].map(img => img.closest('article').querySelector('h3').textContent)",
+              ),
+              ['Prince', 'Darshan', 'Jenil'].filter((name) =>
+                hasArtwork(name.toLowerCase() + '-320'),
+              ),
+            );
+            assert.equal(
+              await evaluate(
+                "document.querySelector('.brothers-invitation a.primary-action')?.getAttribute('href')",
+              ),
+              '/enquiry',
+            );
+            assert.doesNotMatch(
+              await evaluate(
+                "document.querySelector('.brothers-page').innerText",
+              ),
+              /Photo awaiting owner approval|group portrait pending/i,
+            );
+            assert.equal(
+              await evaluate(
+                'document.documentElement.scrollWidth === document.documentElement.clientWidth',
+              ),
+              true,
+            );
+            await waitFor(
+              "document.querySelector('meta[name=robots]')?.content === 'noindex, nofollow'",
+              'private local review metadata',
+            );
+          }
+        }
+      } finally {
+        await development?.close();
+        if (previousMode === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previousMode;
+      }
       assert.deepEqual(browserErrors, [], 'No page or hydration errors');
     } finally {
       if (cdp) cdp.close();

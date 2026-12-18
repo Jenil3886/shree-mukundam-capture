@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { headTags } from './metadata';
+import { headTags, normalizePath } from './metadata';
+import { isAboutPreview } from '../data/aboutStory';
 
 export default function Seo() {
   const { pathname, search } = useLocation();
@@ -8,6 +9,8 @@ export default function Seo() {
     const tags = headTags(pathname, {
       privateBuild: import.meta.env.BASE_URL !== '/',
       editing: new URLSearchParams(search).get('edit') === '1',
+      aboutPreview:
+        isAboutPreview && ['/', '/about'].includes(normalizePath(pathname)),
     });
     const previous = document.head.querySelectorAll('[data-site-seo]');
     const next = document.createDocumentFragment();
