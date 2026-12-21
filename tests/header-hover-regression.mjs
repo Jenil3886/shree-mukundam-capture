@@ -952,17 +952,70 @@ test(
         },
         sessionId,
       );
+      assert.equal(
+        await evaluate('document.querySelector("#enquiry-planning").value'),
+        '',
+      );
+      await cdp.send(
+        'Page.navigate',
+        { url: siteOrigin + '/enquiry?category=Wedding' },
+        sessionId,
+      );
+      await waitFor(
+        'document.querySelector("#enquiry-planning")?.value === "Wedding"',
+        'editable portfolio event prefill',
+      );
+      await evaluate(`(() => {
+        const input = document.querySelector('#enquiry-planning');
+        input.focus();
+        input.select();
+      })()`);
+      await cdp.send(
+        'Input.dispatchKeyEvent',
+        {
+          type: 'keyDown',
+          key: 'Backspace',
+          code: 'Backspace',
+          windowsVirtualKeyCode: 8,
+        },
+        sessionId,
+      );
+      await cdp.send(
+        'Input.dispatchKeyEvent',
+        {
+          type: 'keyUp',
+          key: 'Backspace',
+          code: 'Backspace',
+          windowsVirtualKeyCode: 8,
+        },
+        sessionId,
+      );
+      assert.equal(
+        await evaluate('document.querySelector("#enquiry-planning").value'),
+        '',
+      );
       const enquiry = await evaluate(`(() => {
         const form = document.querySelector(".enquiry-form");
         form.scrollIntoView({ behavior: "instant" });
         const fields = [...form.querySelectorAll("input.field, textarea.field")];
         return {
           valid: form.checkValidity(),
+          order: fields.map((field) => field.name),
+          categoryChoices: form.querySelectorAll('input[name="category"], select').length,
           fontSizes: fields.map((field) => parseFloat(getComputedStyle(field).fontSize)),
           contained: fields.every((field) => field.getBoundingClientRect().right <= innerWidth),
         };
       })()`);
       assert.equal(enquiry.valid, false);
+      assert.deepEqual(enquiry.order, [
+        'name',
+        'phone',
+        'planning',
+        'city',
+        'date',
+        'requirements',
+      ]);
+      assert.equal(enquiry.categoryChoices, 0);
       assert.ok(
         enquiry.contained && enquiry.fontSizes.every((size) => size >= 16),
       );
@@ -986,17 +1039,33 @@ test(
           attempt += 1;
           const first = attempt === 1;
           window.enquiryAttempts = attempt;
+          (window.enquiryPayloads ||= []).push(JSON.parse(options[0].body));
           return new Promise(resolve => setTimeout(() => resolve(new Response(
-            first ? JSON.stringify({ message: 'Fixture unavailable' }) : '{}',
+            first ? JSON.stringify({ message: 'Fixture unavailable' }) : '{"submitted":true}',
             { status: first ? 400 : 201, headers: { 'content-type': 'application/json' } },
           )), 400));
         };
         return true;
       })()`);
+      await evaluate('document.querySelector(".enquiry-form").requestSubmit()');
+      await waitFor(
+        'document.querySelector("#enquiry-name-error")?.textContent === "Enter your name." && document.activeElement.id === "enquiry-name"',
+        'inline validation and focus',
+      );
+      assert.equal(await evaluate('window.enquiryAttempts ?? 0'), 0);
+      assert.equal(
+        await evaluate('document.querySelector("#enquiry-date").required'),
+        false,
+      );
+      assert.equal(
+        await evaluate('Boolean(document.querySelector("#whatsapp-message"))'),
+        false,
+      );
       for (const [selector, value] of [
         ['input[autocomplete="name"]', 'Mobile Audit'],
         ['input[autocomplete="tel"]', '9000000000'],
-        ['input[placeholder^="e.g."]', 'Surat'],
+        ['#enquiry-planning', 'Ring Ceremony / family portraits'],
+        ['#enquiry-city', 'Surat'],
       ]) {
         await evaluate(
           `document.querySelector(${JSON.stringify(selector)}).focus()`,
@@ -1035,11 +1104,39 @@ test(
         ),
         'Mobile Audit',
       );
+      await evaluate(
+        `document.querySelector('input[name="recipient"][value="jenil"]').click()`,
+      );
       await evaluate('document.querySelector(".enquiry-form").requestSubmit()');
       await waitFor(
         'document.querySelector(".enquiry-form .form-submit")?.textContent.includes("Enquiry saved")',
         'enquiry success with WhatsApp action',
       );
+      const result = await evaluate(`(() => {
+        const link = new URL(document.querySelector('.form-submit a').href);
+        return {
+          phone: link.pathname,
+          message: link.searchParams.get('text'),
+          collapsed: !document.querySelector('.enquiry-message').open,
+          payloads: window.enquiryPayloads,
+        };
+      })()`);
+      assert.equal(result.phone, '/916351195084');
+      assert.match(result.message, /^Hello Jenil,/);
+      assert.match(result.message, /Mobile Audit/);
+      assert.match(
+        result.message,
+        /Event or service:\* Ring Ceremony \/ family portraits/,
+      );
+      assert.equal(
+        result.payloads[1].category,
+        'Ring Ceremony / family portraits',
+      );
+      assert.doesNotMatch(result.message, /Preferred Date/);
+      assert.equal(result.collapsed, true);
+      assert.equal(result.payloads.length, 2);
+      assert.deepEqual(result.payloads[0], result.payloads[1]);
+      assert.equal(result.payloads[1].date, '');
       // Vite preview sets NODE_ENV for the built-site checks above.
       // Start the dev check with the same mode as a normal Vite invocation.
       const previousMode = process.env.NODE_ENV;

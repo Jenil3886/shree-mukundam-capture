@@ -4,52 +4,63 @@ import {
   studioEmail,
   studioInstagram,
 } from '../../data/contacts';
+import EnquiryIcon from './EnquiryIcon';
+
+const studio = studioContacts[0];
+const channels = [
+  {
+    icon: 'phone',
+    label: 'Call the studio',
+    href: 'tel:+' + studio.phone,
+    detail: formatPhone(studio.phone),
+  },
+  {
+    icon: 'chat',
+    label: 'WhatsApp',
+    href: 'https://wa.me/' + studio.phone,
+    external: true,
+  },
+  {
+    icon: 'mail',
+    label: 'Email',
+    href: 'mailto:' + studioEmail,
+  },
+  {
+    icon: 'instagram',
+    label: 'Instagram',
+    href: studioInstagram.url,
+    external: true,
+  },
+] as const;
 
 export default function DirectContact() {
   return (
-    <aside className="booking-contact">
-      <div className="border-b border-outline pb-4">
-        <p className="kicker">Direct Contact</p>
-        <h2 className="heading-serif mt-1 text-2xl md:text-3xl">
-          Call or write directly
-        </h2>
-      </div>
-      <div className="space-y-5">
-        {studioContacts.map((contact) => (
-          <div key={contact.id} className="flex flex-col gap-1">
-            <span className="text-xs uppercase tracking-widest text-on-muted">
-              {contact.name}
-            </span>
-            <a href={`tel:+${contact.phone}`} className="hover:text-gold-ink">
-              {formatPhone(contact.phone)}
+    <aside className="enquiry-direct" aria-labelledby="enquiry-direct-title">
+      <h2 id="enquiry-direct-title">Contact us directly</h2>
+      <ul>
+        {channels.map((channel) => (
+          <li key={channel.icon}>
+            <a
+              href={channel.href}
+              {...('external' in channel && {
+                target: '_blank',
+                rel: 'noreferrer',
+              })}
+            >
+              <span className="enquiry-channel-icon">
+                <EnquiryIcon name={channel.icon} />
+              </span>
+              <span>
+                <strong>{channel.label}</strong>
+                {'detail' in channel && <small>{channel.detail}</small>}
+              </span>
+              <span className="enquiry-channel-arrow">
+                <EnquiryIcon name="arrow" />
+              </span>
             </a>
-          </div>
+          </li>
         ))}
-        <div className="border-t border-outline pt-4">
-          <span className="text-xs uppercase tracking-widest text-on-muted">
-            Email
-          </span>
-          <a
-            href={`mailto:${studioEmail}`}
-            className="mt-1 block break-words text-sm hover:text-gold-ink"
-          >
-            {studioEmail}
-          </a>
-        </div>
-        <div>
-          <span className="text-xs uppercase tracking-widest text-on-muted">
-            Instagram
-          </span>
-          <a
-            href={studioInstagram.url}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-1 block text-sm underline decoration-gold underline-offset-4"
-          >
-            {studioInstagram.label}
-          </a>
-        </div>
-      </div>
+      </ul>
     </aside>
   );
 }

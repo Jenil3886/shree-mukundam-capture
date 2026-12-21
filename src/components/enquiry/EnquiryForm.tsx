@@ -1,265 +1,314 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { postJson, studioApi } from '../studio/api';
-import {
-  formatPhone,
-  studioContacts,
-  type StudioContact,
-} from '../../data/contacts';
-import { categories, type Category } from '../../data/portfolio';
+import { studioContacts, type StudioContact } from '../../data/contacts';
 import { createEnquiryMessage, createWhatsAppUrl } from './whatsapp';
+import EnquiryIcon from './EnquiryIcon';
 
 type Props = {
-  category: Category;
+  suggestedEvent?: string;
   story?: string;
-  onCategoryChange: (value: Category) => void;
 };
 
-export default function EnquiryForm({
-  category,
-  story,
-  onCategoryChange,
-}: Props) {
-  const [fields, setFields] = useState({
-    name: '',
-    phone: '',
-    city: '',
-    date: '',
-    requirements: '',
-  });
+const initialFields = {
+  name: '',
+  phone: '',
+  planning: undefined as string | undefined,
+  city: '',
+  date: '',
+  requirements: '',
+};
+const fieldDefinitions = [
+  {
+    name: 'name',
+    label: 'Your name',
+    autoComplete: 'name',
+    required: true,
+    maxLength: 100,
+  },
+  {
+    name: 'phone',
+    label: 'Phone number',
+    type: 'tel',
+    autoComplete: 'tel',
+    required: true,
+    maxLength: 30,
+  },
+  {
+    name: 'planning',
+    label: 'What are you planning?',
+    placeholder: 'e.g. Ring Ceremony, Baby Shower, Wedding...',
+    maxLength: 150,
+    wide: true,
+  },
+  {
+    name: 'city',
+    label: 'City or location',
+    placeholder: 'e.g. Surat',
+    required: true,
+    maxLength: 100,
+  },
+  { name: 'date', label: 'Preferred event date', type: 'date', optional: true },
+] as const;
+type FieldName = keyof typeof initialFields;
+type Errors = Partial<Record<FieldName, string>>;
+
+export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
+  const [fields, setFields] = useState(initialFields);
   const [recipient, setRecipient] = useState<StudioContact>(studioContacts[0]);
   const pending = useRef(false);
-  const retry = useRef<{ payload: string; id: string }>(undefined);
+  const confirmationHeading = useRef<HTMLDivElement>(null);
+  const requests = useRef(new Map<string, string>());
   const [submitting, setSubmitting] = useState(false);
-  const [savedPayload, setSavedPayload] = useState('');
-  const [error, setError] = useState('');
+  const [confirmation, setConfirmation] = useState<{
+    recipient: StudioContact;
+    message: string;
+  }>();
   const [messageOverride, setMessageOverride] = useState<string>();
-  const draft = createEnquiryMessage(recipient.name, {
-    category,
-    ...fields,
-  });
-  const message = messageOverride ?? draft;
-  const details = { category, story, ...fields };
-  const payload = JSON.stringify(details);
-  const saved = savedPayload === payload;
+  const [errors, setErrors] = useState<Errors>({});
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (confirmation) confirmationHeading.current?.focus();
+  }, [confirmation]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || saved) return;
+    if (pending.current || confirmation) return;
+    const form = event.currentTarget;
+    const details = {
+      category: (fields.planning ?? suggestedEvent).trim(),
+      story,
+      date: fields.date,
+      name: fields.name.trim(),
+      phone: fields.phone.trim(),
+      city: fields.city.trim(),
+      requirements: fields.requirements.trim(),
+    };
+    const invalid: Errors = {};
+    if (!details.name) invalid.name = 'Enter your name.';
+    if (
+      !/^\+?[\d\s()-]{7,29}$/.test(details.phone) ||
+      (details.phone.match(/\d/g)?.length ?? 0) < 7
+    )
+      invalid.phone = 'Enter a phone number with at least 7 digits.';
+    if (!details.city)
+      invalid.city = 'Enter the city or location for your shoot.';
+    if ((form.elements.namedItem('date') as HTMLInputElement).validity.badInput)
+      invalid.date = 'Enter a complete date or leave it blank.';
+    setErrors(invalid);
+    setError('');
+    const first = Object.keys(invalid)[0];
+    if (first) {
+      requestAnimationFrame(() =>
+        (form.elements.namedItem(first) as HTMLElement | null)?.focus(),
+      );
+      return;
+    }
+
     pending.current = true;
     setSubmitting(true);
-    setError('');
+    const payload = JSON.stringify(details);
     try {
-      const requestId =
-        retry.current?.payload === payload
-          ? retry.current.id
-          : crypto.randomUUID();
-      retry.current = { payload, id: requestId };
-      await studioApi('/enquiries', {
+      const requestId = requests.current.get(payload) ?? crypto.randomUUID();
+      requests.current.set(payload, requestId);
+      const result = await studioApi<{ submitted?: boolean }>('/enquiries', {
         ...postJson({ ...details, requestId }),
         credentials: 'omit',
       });
-      setSavedPayload(payload);
+      if (!result?.submitted)
+        throw new TypeError('Enquiry acknowledgement missing');
+      setConfirmation({
+        recipient,
+        message: createEnquiryMessage(recipient.name, details),
+      });
     } catch (cause) {
+      pending.current = false;
       setError(
         cause instanceof TypeError
-          ? 'Could not confirm your enquiry. Check your connection and submit again. Your details are still here.'
+          ? 'We couldn’t confirm your enquiry. Your details are still here. Please try again.'
           : cause instanceof Error
             ? cause.message
-            : 'Could not submit your enquiry. Please try again.',
+            : 'Could not send your enquiry. Please try again.',
       );
     } finally {
-      pending.current = false;
       setSubmitting(false);
     }
   }
 
-  function changeField(field: keyof typeof fields, value: string) {
+  function changeField(field: FieldName, value: string) {
     setFields((previous) => ({ ...previous, [field]: value }));
+    if (errors[field])
+      setErrors((previous) => ({ ...previous, [field]: undefined }));
   }
 
   return (
-    <form onSubmit={submit} className="enquiry-form" aria-busy={submitting}>
-      <section className="form-chapter" aria-labelledby="shoot-details-heading">
-        <h2 id="shoot-details-heading">Your shoot</h2>
-        <fieldset disabled={submitting}>
-          <legend className="mb-2 text-xs font-medium">Shoot type</legend>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {categories.map((value) => (
-              <label key={value} className="cursor-pointer">
-                <input
-                  type="radio"
-                  name="category"
-                  value={value}
-                  checked={value === category}
-                  onChange={() => onCategoryChange(value)}
-                  className="sr-only"
-                />
-                <span className="shoot-type-option">{value}</span>
+    <form
+      noValidate
+      onSubmit={submit}
+      className="enquiry-form"
+      aria-busy={submitting}
+    >
+      {!confirmation && (
+        <>
+          <div className="enquiry-fields">
+            {fieldDefinitions.map(({ name, label, ...definition }) => {
+              const { optional, wide, ...props } = {
+                optional: false,
+                wide: false,
+                ...definition,
+              };
+              return (
+                <div
+                  key={name}
+                  className={
+                    wide ? 'enquiry-field enquiry-field-wide' : 'enquiry-field'
+                  }
+                >
+                  <label htmlFor={'enquiry-' + name}>
+                    {label}
+                    {optional && <small>Optional</small>}
+                  </label>
+                  <input
+                    {...props}
+                    id={'enquiry-' + name}
+                    name={name}
+                    className="field"
+                    disabled={submitting}
+                    value={fields[name] ?? suggestedEvent}
+                    aria-invalid={!!errors[name]}
+                    aria-describedby={
+                      errors[name] ? 'enquiry-' + name + '-error' : undefined
+                    }
+                    onChange={(event) => changeField(name, event.target.value)}
+                  />
+                  {errors[name] && (
+                    <p
+                      role="alert"
+                      id={'enquiry-' + name + '-error'}
+                      className="enquiry-error"
+                    >
+                      {errors[name]}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            <div className="enquiry-field enquiry-field-wide">
+              <label htmlFor="enquiry-requirements">
+                Additional details <small>Optional</small>
               </label>
-            ))}
+              <textarea
+                id="enquiry-requirements"
+                name="requirements"
+                className="field"
+                rows={3}
+                maxLength={600}
+                disabled={submitting}
+                value={fields.requirements}
+                onChange={(event) =>
+                  changeField('requirements', event.target.value)
+                }
+                placeholder="Tell us about the occasion or what you have in mind."
+              />
+            </div>
           </div>
-        </fieldset>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-2 text-xs font-medium">
-            Your name
-            <input
-              autoComplete="name"
-              required
-              maxLength={100}
-              className="field text-sm font-normal"
-              disabled={submitting}
-              value={fields.name}
-              onChange={(event) => changeField('name', event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-2 text-xs font-medium">
-            Phone number
-            <input
-              type="tel"
-              autoComplete="tel"
-              required
-              minLength={7}
-              maxLength={30}
-              className="field text-sm font-normal"
-              disabled={submitting}
-              value={fields.phone}
-              onChange={(event) => changeField('phone', event.target.value)}
-            />
-          </label>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-2 text-xs font-medium">
-            City or location
-            <input
-              className="field text-sm font-normal"
-              required
-              maxLength={100}
-              disabled={submitting}
-              value={fields.city}
-              onChange={(event) => changeField('city', event.target.value)}
-              placeholder="e.g., Ahmedabad, Udaipur, Surat"
-            />
-          </label>
-          <label className="flex flex-col gap-2 text-xs font-medium">
-            Preferred date (optional)
-            <input
-              className="field text-sm font-normal"
-              disabled={submitting}
-              value={fields.date}
-              onChange={(event) => changeField('date', event.target.value)}
-              type="date"
-            />
-          </label>
-        </div>
-        <label className="flex flex-col gap-2 text-xs font-medium">
-          Shoot details
-          <textarea
-            className="field resize-y text-sm font-normal"
-            rows={3}
-            maxLength={600}
+          <fieldset
+            className="enquiry-choice-group enquiry-contacts"
             disabled={submitting}
-            value={fields.requirements}
-            onChange={(event) =>
-              changeField('requirements', event.target.value)
-            }
-            placeholder="Share a little about the occasion, mood, or timing you have in mind..."
-          />
-        </label>
-      </section>
-      <section
-        className="form-chapter contact-preference"
-        aria-labelledby="contact-preference-heading"
-      >
-        <h2 id="contact-preference-heading">Your studio contact</h2>
-        <fieldset disabled={submitting}>
-          <legend className="mb-2 text-xs font-medium">
-            Send WhatsApp message to
-          </legend>
-          <div className="recipient-options">
-            {studioContacts.map((contact) => (
-              <label key={contact.id} className="recipient-option">
-                <input
-                  type="radio"
-                  name="recipient"
-                  checked={recipient.id === contact.id}
-                  onChange={() => setRecipient(contact)}
-                  className="sr-only"
-                />
-                <span className="recipient-card">
-                  <span className="recipient-name">{contact.name}</span>
-                  <span className="recipient-phone">
-                    {formatPhone(contact.phone)}
+          >
+            <legend>Your WhatsApp contact</legend>
+            <div className="recipient-options">
+              {studioContacts.map((contact) => (
+                <label key={contact.id} className="enquiry-choice">
+                  <input
+                    type="radio"
+                    name="recipient"
+                    value={contact.id}
+                    checked={recipient.id === contact.id}
+                    onChange={() => setRecipient(contact)}
+                    className="sr-only"
+                  />
+                  <span className="recipient-card">
+                    {contact.name}
+                    <span className="enquiry-choice-check">
+                      <EnquiryIcon name="check" />
+                    </span>
                   </span>
-                  <span className="recipient-check" aria-hidden="true" />
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="message-draft">
-          <div className="message-draft-header">
-            <label htmlFor="whatsapp-message" className="message-draft-label">
-              Your WhatsApp message
-            </label>
-            <div className="message-draft-actions">
-              <span className="message-draft-recipient">
-                To: {recipient.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      )}
+      <div className="form-submit">
+        {error && (
+          <p className="enquiry-error enquiry-submit-error" role="alert">
+            {error}
+          </p>
+        )}
+        {confirmation ? (
+          <div className="enquiry-confirmation">
+            <div
+              className="enquiry-confirmation-copy"
+              tabIndex={-1}
+              ref={confirmationHeading}
+            >
+              <span className="enquiry-success-icon">
+                <EnquiryIcon name="check" />
               </span>
+              <h2>Enquiry saved</h2>
+              <p>
+                Your details have reached the studio. You can continue the
+                conversation with {confirmation.recipient.name} on WhatsApp.
+              </p>
+            </div>
+            <a
+              href={createWhatsAppUrl(
+                confirmation.recipient.phone,
+                messageOverride ?? confirmation.message,
+              )}
+              target="_blank"
+              rel="noreferrer"
+              className="primary-action enquiry-submit"
+            >
+              Continue on WhatsApp <EnquiryIcon name="arrow" />
+            </a>
+            <details className="enquiry-message">
+              <summary>Preview or edit WhatsApp message</summary>
+              <label className="sr-only" htmlFor="whatsapp-message">
+                WhatsApp message
+              </label>
+              <textarea
+                id="whatsapp-message"
+                className="field"
+                rows={5}
+                value={messageOverride ?? confirmation.message}
+                onChange={(event) => setMessageOverride(event.target.value)}
+              />
               {messageOverride !== undefined && (
                 <button
                   type="button"
-                  disabled={submitting}
-                  className="message-draft-reset"
+                  className="enquiry-text-button"
                   onClick={() => setMessageOverride(undefined)}
-                  aria-label="Reset WhatsApp message using the latest enquiry details"
                 >
                   Reset message
                 </button>
               )}
-            </div>
+            </details>
           </div>
-          <textarea
-            id="whatsapp-message"
-            className="field resize-y text-sm"
-            rows={4}
-            disabled={submitting}
-            value={message}
-            onChange={(event) => setMessageOverride(event.target.value)}
-          />
-        </div>
-      </section>
-      <div className="form-submit">
-        {error && (
-          <p className="mb-2 text-sm text-status-error" role="alert">
-            {error}
-          </p>
-        )}
-        {saved ? (
-          <>
-            <p className="mb-2 text-sm" role="status">
-              Enquiry saved. Open WhatsApp to send your message.
-            </p>
-            <a
-              href={createWhatsAppUrl(recipient.phone, message)}
-              target="_blank"
-              rel="noreferrer"
-              className="primary-action w-full py-4"
-            >
-              Open WhatsApp
-            </a>
-          </>
         ) : (
           <>
             <button
               type="submit"
               disabled={submitting}
-              className="primary-action w-full py-4"
+              className="primary-action enquiry-submit"
             >
-              {submitting ? 'Submitting…' : 'Submit enquiry'}
+              {submitting ? 'Sending enquiry…' : 'Send enquiry'}
+              {!submitting && <EnquiryIcon name="arrow" />}
             </button>
-            <p className="mt-2 text-center text-xs text-on-muted">
-              Sends your details to the studio, then gives you the option to
-              open WhatsApp.
+            <p className="enquiry-submit-note" role="status">
+              {submitting
+                ? 'Saving your details with the studio.'
+                : 'You can continue on WhatsApp after sending.'}
             </p>
           </>
         )}

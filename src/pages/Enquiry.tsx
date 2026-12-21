@@ -4,19 +4,23 @@ import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
 import Photo from '../components/Photo';
 import DirectContact from '../components/enquiry/DirectContact';
 import EnquiryForm from '../components/enquiry/EnquiryForm';
-import { findCategory, stories, type Category } from '../data/portfolio';
+import { findCategory, stories } from '../data/portfolio';
+import './enquiry.css';
 
 export default function Enquiry() {
   const [params, setParams] = useSearchParams();
   const storyTitle = params.get('story') || undefined;
   const story = stories.find((item) => item.title === storyTitle);
-  const category =
-    findCategory(params.get('category')) ?? story?.category ?? 'Portrait';
+  const suggestedEvent =
+    findCategory(params.get('category')) ?? story?.category;
+  const category = suggestedEvent ?? 'Portrait';
 
-  function updateSelection(value: Category, title?: string) {
-    setParams(title ? { category: value, story: title } : { category: value }, {
-      replace: true,
-    });
+  function clearStory() {
+    const next = new URLSearchParams(params);
+    next.delete('story');
+    if (suggestedEvent && !next.has('category'))
+      next.set('category', suggestedEvent);
+    setParams(next, { replace: true });
   }
 
   const publicEnquiry = publicEnquiryOrigin
@@ -26,29 +30,29 @@ export default function Enquiry() {
 
   return (
     <main id="main-content" tabIndex={-1} className="enquiry-page flex-1">
-      <header className="booking-opening">
-        <div className="booking-title">
-          <div>
-            <p className="kicker">Studio Enquiry</p>
-            <h1 className="editorial-title">
-              Tell us what
-              <br /> you’re <em>planning.</em>
-            </h1>
-          </div>
+      <header className="enquiry-opening page-shell">
+        <div className="enquiry-intro">
+          <p className="editorial-overline">Get in touch</p>
+          <h1 className="editorial-title">
+            Tell us what you’re <em>planning.</em>
+          </h1>
+          <p>
+            From weddings and cinematic films to portraits and travel, we’d love
+            to hear what you have in mind.
+          </p>
         </div>
-        <div className="booking-image">
+        <div className="enquiry-opening-photo">
           <Photo
             id={story ? storyCoverId(story.slug) : collectionPhotoId(category)}
             priority
-            sizes="(max-width: 767px) 100vw, 48vw"
+            sizes="(max-width: 767px) calc(100vw - 40px), (max-width: 1200px) 40vw, 460px"
           />
         </div>
       </header>
-      <div className="booking-workspace page-shell">
-        <section className="booking-form" aria-label="Your enquiry">
-          <p className="mb-4 text-sm text-on-muted">Tell us if you’re planning a wedding, engagement, pre-wedding portrait session or another event. You can also ask about candid photography and cinematic wedding films.</p>
+      <div className="enquiry-workspace page-shell">
+        <section className="enquiry-panel" aria-label="Your enquiry">
           {storyTitle && (
-            <article className="flex items-center justify-between gap-3 rounded-sm border border-outline bg-surface-card p-4">
+            <article className="enquiry-selected-story">
               <div className="flex min-w-0 items-center gap-3">
                 {story && (
                   <div className="h-16 w-12 shrink-0 overflow-hidden rounded-sm lg:h-20 lg:w-16">
@@ -71,8 +75,8 @@ export default function Enquiry() {
               </div>
               <button
                 type="button"
-                onClick={() => updateSelection(category)}
-                className="shrink-0 border-b border-outline text-xs text-on-muted"
+                onClick={clearStory}
+                className="enquiry-text-button"
               >
                 Clear
               </button>
@@ -83,16 +87,7 @@ export default function Enquiry() {
               Continue to the public enquiry form
             </a>
           ) : (
-            <EnquiryForm
-              category={category}
-              story={storyTitle}
-              onCategoryChange={(value) =>
-                updateSelection(
-                  value,
-                  value === category ? storyTitle : undefined,
-                )
-              }
-            />
+            <EnquiryForm suggestedEvent={suggestedEvent} story={storyTitle} />
           )}
         </section>
         <DirectContact />
