@@ -4,16 +4,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        ivory: '#F7F5F0',
-        espresso: '#262626',
-        'espresso-hover': '#151515',
-        gold: '#999894',
-        'gold-ink': '#696864',
-        'surface-low': '#EEECE6',
-        'surface-card': '#FBFAF7',
-        'surface-image': '#D9D6D0',
+        ivory: 'var(--paper)',
+        espresso: ({ opacityValue }) =>
+          opacityValue === undefined
+            ? 'var(--ink)'
+            : `color-mix(in srgb, var(--ink) calc(${opacityValue} * 100%), transparent)`,
+        'espresso-hover': 'var(--action-hover)',
+        gold: 'var(--gold)',
+        'gold-ink': 'var(--gold-ink)',
+        'surface-low': 'var(--paper-deep)',
+        'surface-card': 'var(--navigation)',
+        'surface-image': 'var(--stone)',
         'on-muted': 'var(--muted)',
-        outline: '#D9D6D0',
+        'status-error': 'var(--error-ink)',
+        outline: 'var(--line)',
       },
       fontFamily: {
         display: ['Bodoni Moda', 'serif'],

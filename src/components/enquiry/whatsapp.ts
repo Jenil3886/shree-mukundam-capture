@@ -1,7 +1,5 @@
-import type { Category } from '../../data/portfolio';
-
 export type ShootDetails = {
-  category: Category;
+  category: string;
   name: string;
   phone: string;
   city: string;
@@ -17,10 +15,10 @@ export function createEnquiryMessage(
   const fields: Array<[string, string]> = [
     ['Name', details.name],
     ['Phone', details.phone],
-    ['Shoot Type', details.category],
+    ['Event or service', details.category],
     ['Location', details.city],
     ['Preferred Date', formatPreferredDate(details.date)],
-    ['Shoot Details', details.requirements],
+    ['Additional details', details.requirements],
   ];
   const providedFields = fields.flatMap(([label, input]) => {
     const value = input.trim();
