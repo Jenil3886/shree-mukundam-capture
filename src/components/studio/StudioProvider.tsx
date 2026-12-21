@@ -2,7 +2,7 @@ import { useLocation } from 'react-router-dom';
 import { portfolioEditorBase } from './deployment';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SavedPhoto } from '../../data/photoPlacements';
-import { studioApi, type StudioSession } from './api';
+import { readWithRetry, studioApi, type StudioSession } from './api';
 import { StudioContext, type StudioState } from './studioContext';
 import { isSessionIdentity, useSession } from './useSession';
 
@@ -35,10 +35,15 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    let timeout: number | undefined;
+    const { signal } = controller;
+    let pending = false;
     const load = () => {
-      timeout = window.setTimeout(() => controller.abort(), 6000);
-      void studioApi<SavedPhoto[]>('/photos', { signal: controller.signal })
+      if (signal.aborted || pending) return;
+      pending = true;
+      void readWithRetry(
+        () => studioApi<SavedPhoto[]>('/photos', { signal }),
+        signal,
+      )
         .then((placements) => {
           if (controller.signal.aborted || !Array.isArray(placements)) return;
           setPhotos((current) => {
@@ -53,14 +58,17 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
         .catch(() => {
           // Bundled photos remain available if the API is offline.
         })
-        .finally(() => window.clearTimeout(timeout));
+        .finally(() => {
+          pending = false;
+        });
     };
     if (import.meta.env.BASE_URL !== '/' || document.readyState === 'complete')
-      load();
+      queueMicrotask(load);
     else window.addEventListener('load', load, { once: true });
+    window.addEventListener('online', load);
     return () => {
       window.removeEventListener('load', load);
-      window.clearTimeout(timeout);
+      window.removeEventListener('online', load);
       controller.abort();
     };
   }, []);

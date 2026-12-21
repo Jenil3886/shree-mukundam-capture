@@ -16,8 +16,15 @@ function route<Props extends object>(
     return pending;
   }
 
+  function PendingPage(props: Props) {
+    const Component = use(preload()).default;
+    return <Component {...props} />;
+  }
+
   function Page(props: Props) {
-    const Component = component ?? use(preload()).default;
+    // Prerendered routes already have a component. Keep use() in the
+    // suspended child so resolving its import cannot change its hook calls.
+    const Component = component ?? PendingPage;
     return <Component {...props} />;
   }
 

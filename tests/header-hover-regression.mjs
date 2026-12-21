@@ -138,7 +138,7 @@ test(
             const message = argument.description ?? argument.value;
             if (
               typeof message === 'string' &&
-              /hydration|Minified React error/i.test(message)
+              /hydration|Minified React error|called use\(\) to suspend/i.test(message)
             )
               browserErrors.push(message);
           }
