@@ -1,16 +1,23 @@
-import ButtonLink from '../components/ButtonLink';
+import { Link } from 'react-router-dom';
+import Photo from '../components/Photo';
+import { storyCoverId } from '../data/photoPlacements';
 
-export default function NotFound() {
+export default function NotFound({ story = false }: { story?: boolean }) {
   return (
-    <main className="page-shell flex flex-1 items-center justify-center py-12 md:py-20">
-      <div className="w-full max-w-2xl rounded-sm border border-outline bg-surface-low px-6 py-12 text-center md:px-12">
-        <h1 className="heading-serif text-3xl md:text-5xl">
-          404 – Page not found
+    <main id="main-content" tabIndex={-1} className="missing-page flex-1">
+      <div className="missing-photo">
+        <Photo id={storyCoverId('salt-flats-kutch')} editor={false} priority />
+      </div>
+      <div className="missing-copy">
+        <p className="kicker">404</p>
+        <h1 className="editorial-title">
+          {story ? 'Story not found' : 'Page not found'}
         </h1>
-        <p className="mb-6 mt-3 text-sm text-on-muted md:text-base">
-          The page you’re looking for may have moved or no longer exists.
-        </p>
-        <ButtonLink to="/">Back to home</ButtonLink>
+        <p>The page you’re looking for may have moved or no longer exists.</p>
+        <Link className="primary-action" to={story ? '/work' : '/'}>
+          {story ? 'Back to Our Work' : 'Back to home'}{' '}
+          <span aria-hidden="true">↗</span>
+        </Link>
       </div>
     </main>
   );

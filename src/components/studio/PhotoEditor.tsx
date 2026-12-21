@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import {
   cropPositions,
   maxPhotoBytes,
@@ -11,12 +18,14 @@ import { useStudio } from './studioContext';
 interface EditorProps {
   placement: PhotoPlacement;
   current: SavedPhoto;
+  active: boolean;
   onClose(): void;
 }
 
 export default function PhotoEditor({
   placement,
   current,
+  active,
   onClose,
 }: EditorProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,11 +39,12 @@ export default function PhotoEditor({
   const previewUrl = selected?.url;
   const preview = previewUrl ?? current.src;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!active) return;
     const element = dialog.current;
     element?.showModal();
     return () => element?.close();
-  }, []);
+  }, [active]);
 
   useEffect(() => {
     return () => {
@@ -56,7 +66,7 @@ export default function PhotoEditor({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected || busy) return;
+    if (!active || !selected || busy) return;
     const data = new FormData();
     data.set('photo', selected.file);
     data.set('alt', alt);
@@ -84,7 +94,7 @@ export default function PhotoEditor({
         event.preventDefault();
         if (!busy) onClose();
       }}
-      className="max-h-[90vh] w-[calc(100%-32px)] max-w-3xl overflow-auto rounded-sm border border-outline bg-ivory p-5 text-espresso backdrop:bg-espresso/70 md:p-8"
+      className="max-h-[90dvh] w-[calc(100%-32px)] max-w-3xl overflow-auto overscroll-contain rounded-sm border border-outline bg-ivory p-5 text-espresso backdrop:bg-espresso/70 md:p-8"
     >
       <h2 id={titleId} className="heading-serif text-3xl">
         Replace photo

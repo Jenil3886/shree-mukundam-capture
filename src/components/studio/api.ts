@@ -1,40 +1,29 @@
-const apiBase = (
-  import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.DEV ? 'http://localhost:3001/api' : '/api')
-).replace(/\/+$/, '');
+import { requestJson } from './request';
 
-export class StudioApiError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
+export {
+  announceSessionChange,
+  ApiError as StudioApiError,
+  postJson,
+  readWithRetry,
+  sessionChangeKey,
+  sessionCheckEvent,
+  watchSession,
+} from './request';
+
+export interface StudioSession {
+  authenticated: true;
+  email: string;
+  name?: string;
+  role: 'owner' | 'portfolio-editor';
+  permissions?: string[];
+  expiresAt: string;
 }
 
-export async function studioApi<T>(
-  path: string,
-  options?: RequestInit,
-): Promise<T> {
-  const response = await fetch(`${apiBase}${path}`, {
-    ...options,
-    credentials: 'include',
+export function studioApi<T>(path: string, options?: RequestInit): Promise<T> {
+  const upload = path.startsWith('/photos/') && options?.method === 'PUT';
+  return requestJson<T>(path, options, {
+    anonymous: path === '/enquiries' || path === '/photos',
+    checkSession: upload,
+    timeout: upload ? 45_000 : 8_000,
   });
-  if (response.status === 204) return undefined as T;
-  const body = await response.json().catch(() => null);
-  if (!response.ok || body === null) {
-    throw new StudioApiError(
-      response.status,
-      body?.message ?? 'The studio service is unavailable. Try again shortly.',
-    );
-  }
-  return body as T;
-}
-
-export function postJson(body: object): RequestInit {
-  return {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  };
 }

@@ -1,25 +1,34 @@
-import { galleryPhotoId } from '../../data/photoPlacements';
 import Photo from '../Photo';
-import type { Story } from '../../data/portfolio';
+import type { ViewerPhoto } from '../gallery/PhotoViewer';
 
-export default function StoryGallery({ story }: { story: Story }) {
+export type StoryFrame = ViewerPhoto & {
+  fullWidth?: boolean;
+  portrait?: boolean;
+  compactDesktop?: boolean;
+  caption?: string;
+};
+
+export default function StoryGallery({
+  frames,
+  onView,
+}: {
+  frames: StoryFrame[];
+  onView: (index: number) => void;
+}) {
   return (
-    <div className="grid gap-6 md:grid-cols-2 md:gap-x-8 md:gap-y-10">
-      {story.gallery.map((photo) => (
+    <div className="story-sequence">
+      {frames.map((frame, index) => (
         <figure
-          key={photo.id}
-          className={photo.fullWidth ? 'md:col-span-2' : undefined}
+          key={frame.id}
+          className={`sequence-frame ${frame.fullWidth ? 'sequence-wide' : ''} ${frame.portrait ? 'sequence-portrait' : ''} ${frame.compactDesktop ? 'sequence-compact' : ''}`}
         >
-          <div
-            className={`overflow-hidden rounded-sm bg-surface-image ${photo.portrait ? 'aspect-[3/4]' : 'aspect-[3/2]'} ${photo.compactDesktop ? 'md:aspect-[4/3]' : ''}`}
-          >
-            <Photo id={galleryPhotoId(story.slug, photo.id)} />
+          <div className="sequence-image">
+            <Photo
+              id={frame.id}
+              viewer={{ title: frame.title, onOpen: () => onView(index) }}
+            />
           </div>
-          {photo.caption && (
-            <figcaption className="mt-2 text-xs text-on-muted">
-              {photo.caption}
-            </figcaption>
-          )}
+          {frame.caption && <figcaption>{frame.caption}</figcaption>}
         </figure>
       ))}
     </div>

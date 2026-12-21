@@ -1,88 +1,161 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { preloadPage } from '../../routes';
+import { studioName } from '../../data/contacts';
 
-const logo = (
-  <svg
-    width="46"
-    height="36"
-    viewBox="0 0 92 72"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-    className="h-7 w-9 shrink-0 text-espresso md:h-9 md:w-[46px]"
-  >
-    <rect x="26" y="6" width="16" height="5" rx="2.5" fill="currentColor" />
-    <rect x="28" y="9" width="12" height="1.5" className="fill-gold" />
-    <path
-      d="M14 22C14 16.4772 18.4772 12 24 12H54C58.4183 12 62 15.5817 62 20V21C62 22.6569 63.3431 24 65 24H72C76.4183 24 80 27.5817 80 32V52C80 57.5228 75.5228 62 70 62H14V22Z"
-      stroke="currentColor"
-      strokeWidth="4.2"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M35 32C35 28.5 38 26 42 26C45 26 47.5 27.5 48.2 29.5M35 32C35 36.5 46 37 46 42.5C46 46.5 42.5 49 38 49C34.5 49 32 47 31.5 44.5M47 49V31L54 43L61 31V49"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M47 34C50 25 56 17 63 14C60 22 55 29 48 35"
-      className="stroke-gold"
-      strokeWidth="2"
-      strokeLinecap="round"
-    />
-    <circle cx="59" cy="18" r="2.2" fill="currentColor" />
-    <path
-      d="M31 53C38 51 48 45 55 37"
-      className="stroke-gold"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    />
-  </svg>
-);
+const navigation = [
+  { label: 'Home', to: '/' },
+  { label: 'Portfolio', to: '/work' },
+  { label: 'About', to: '/#about' },
+  { label: 'Stories', to: '/stories' },
+  { label: 'Contact', to: '/enquiry' },
+];
+
+function warmLink(
+  event: React.FocusEvent<HTMLElement> | React.PointerEvent<HTMLElement>,
+) {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const link = target.closest('a');
+  if (!link || link.origin !== location.origin) return;
+  if (
+    event.type === 'pointerover' &&
+    'pointerType' in event &&
+    event.pointerType !== 'mouse'
+  )
+    return;
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  if (connection?.saveData || connection?.effectiveType?.endsWith('2g')) return;
+  const path = '/' + link.pathname.slice(import.meta.env.BASE_URL.length);
+  if (link.pathname !== location.pathname)
+    void preloadPage(path)?.catch(() => {});
+}
+
+function Brand() {
+  return (
+    <Link to="/" aria-label={`${studioName} home`} className="brand-link">
+      <img
+        className="header-wordmark"
+        src="/brand/header-wordmark.webp"
+        width="450"
+        height="126"
+        alt={studioName}
+      />
+    </Link>
+  );
+}
 
 export default function SiteHeader() {
-  const location = useLocation();
+  const { pathname, hash, key } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useRef<HTMLDialogElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
+  const openMenu = () => {
+    if (!menu.current || menu.current.open) return;
+    menu.current.showModal();
+    setMenuOpen(true);
+  };
+  const closeMenu = () => menu.current?.close();
+  function active(to: string) {
+    if (to === '/#about') {
+      return pathname === '/' && hash === '#about' ? 'location' : undefined;
+    }
+    if (to === '/' && hash === '#about') return undefined;
+    return pathname === to ? 'page' : undefined;
+  }
+
+  const desktopLink = ({ label, to }: (typeof navigation)[number]) => (
+    <Link key={to} className="nav-link" to={to} aria-current={active(to)}>
+      {label}
+    </Link>
+  );
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) menu.current?.close();
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
+
+  useEffect(() => {
+    menu.current?.close();
+  }, [key]);
+
   return (
-    <header className="border-b border-outline bg-ivory">
-      <div className="page-shell flex items-center justify-between gap-3 py-3 md:py-4">
-        <Link
-          to="/"
-          aria-label="Shree Mukundam Capture home"
-          className="flex shrink-0 items-center gap-2 md:gap-3"
-        >
-          {logo}
-          <span className="font-display text-base md:hidden">SM Capture</span>
-          <span className="hidden leading-none md:block">
-            <span className="block font-display text-lg tracking-wide md:text-xl">
-              SHREE MUKUNDAM
-            </span>
-            <span className="mt-1 block text-[10px] uppercase tracking-[.2em] text-gold-ink md:text-xs">
-              Capture
-            </span>
-          </span>
-        </Link>
+    <header
+      className="site-header editorial-header"
+      onPointerOver={warmLink}
+      onFocus={warmLink}
+    >
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+      <div className="header-container">
         <nav
+          className="header-navigation header-navigation-left"
           aria-label="Primary navigation"
-          className="flex items-center gap-1 text-[11px] text-on-muted min-[360px]:gap-2 sm:gap-4 sm:text-xs md:gap-8 md:text-sm"
         >
-          <Link
-            className={`px-1 py-2 ${location.pathname === '/work' ? 'border-b border-gold text-espresso' : 'hover:text-espresso'}`}
-            to="/work"
-          >
-            Our Work
-          </Link>
-          <Link className="px-1 py-2 hover:text-espresso" to="/#about">
-            About
-          </Link>
-          <Link
-            className={`rounded-sm bg-espresso px-3 py-2 text-ivory hover:bg-espresso-hover md:px-6 md:py-2.5`}
-            to="/enquiry"
-          >
-            Enquire
-          </Link>
+          {navigation.slice(0, 3).map(desktopLink)}
         </nav>
+        <Brand />
+        <nav
+          className="header-navigation header-navigation-right"
+          aria-label="More navigation"
+        >
+          {navigation.slice(3).map(desktopLink)}
+        </nav>
+        <button
+          type="button"
+          ref={menuToggle}
+          className="mobile-menu-toggle"
+          aria-label="Open navigation"
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          aria-controls="public-navigation"
+          onClick={openMenu}
+        >
+          <span aria-hidden="true" className="mobile-menu-icon" />
+        </button>
       </div>
+      <dialog
+        ref={menu}
+        id="public-navigation"
+        className="mobile-navigation"
+        aria-label="Site navigation"
+        onClose={() => {
+          setMenuOpen(false);
+          menuToggle.current?.focus({ preventScroll: true });
+        }}
+      >
+        <div className="mobile-navigation-inner">
+          <button
+            type="button"
+            className="mobile-menu-close"
+            aria-label="Close navigation"
+            onClick={closeMenu}
+          >
+            <span aria-hidden="true" className="mobile-close-icon" />
+          </button>
+          <nav aria-label="Mobile navigation">
+            {navigation.map(({ label, to }) => (
+              <Link
+                key={to}
+                to={to}
+                onClick={closeMenu}
+                aria-current={active(to)}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </dialog>
     </header>
   );
 }

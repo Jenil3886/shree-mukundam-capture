@@ -7,7 +7,7 @@ import {
 
 export default function DirectContact() {
   return (
-    <aside className="flex min-w-0 flex-col gap-5 border border-outline bg-surface-low p-5 md:p-8">
+    <aside className="booking-contact">
       <div className="border-b border-outline pb-4">
         <p className="kicker">Direct Contact</p>
         <h2 className="heading-serif mt-1 text-2xl md:text-3xl">
@@ -16,10 +16,7 @@ export default function DirectContact() {
       </div>
       <div className="space-y-5">
         {studioContacts.map((contact) => (
-          <div
-            key={contact.id}
-            className="flex flex-col gap-1 border-l-2 border-gold pl-4"
-          >
+          <div key={contact.id} className="flex flex-col gap-1">
             <span className="text-xs uppercase tracking-widest text-on-muted">
               {contact.name}
             </span>

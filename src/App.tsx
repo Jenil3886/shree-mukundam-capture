@@ -1,41 +1,81 @@
-import { useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
+import PageEffects from './components/layout/PageEffects';
 import SiteHeader from './components/layout/SiteHeader';
 import SiteFooter from './components/layout/SiteFooter';
-import Home from './pages/Home';
-import NotFound from './pages/NotFound';
-import OurWork from './pages/OurWork';
-import PhotoStory from './pages/PhotoStory';
-import StudioLogin from './pages/StudioLogin';
+import { Component, Suspense, type ReactNode } from 'react';
 import StudioToolbar from './components/studio/StudioToolbar';
 import StudioProvider from './components/studio/StudioProvider';
-import Enquiry from './pages/Enquiry';
+import Seo from './seo/Seo';
+import { publicPageRoutes } from './routes';
+
+class RouteErrorBoundary extends Component<
+  { children: ReactNode; path: string },
+  { failed: boolean; path: string }
+> {
+  state = { failed: false, path: this.props.path };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  static getDerivedStateFromProps(
+    { path }: { path: string },
+    state: { path: string },
+  ) {
+    return path === state.path ? null : { failed: false, path };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <main id="main-content" className="page-shell py-12" role="alert">
+          <h1>This page couldn’t load</h1>
+          <button
+            className="primary-action mt-4"
+            onClick={() => window.location.reload()}
+          >
+            Reload page
+          </button>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
-  const { pathname, hash } = useLocation();
-
-  useEffect(() => {
-    if (hash === '#about') {
-      document.getElementById('about')?.scrollIntoView();
-    } else {
-      window.scrollTo({ top: 0, behavior: 'instant' });
-    }
-  }, [pathname, hash]);
-
+  const { pathname } = useLocation();
+  const isConceptPreview =
+    import.meta.env.DEV && pathname.startsWith('/__concepts/');
   return (
     <StudioProvider>
-      <div className="flex min-h-screen flex-col">
-        <SiteHeader />
-        <StudioToolbar />
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/work" element={<OurWork />} />
-          <Route path="/story/:slug" element={<PhotoStory />} />
-          <Route path="/enquiry" element={<Enquiry />} />
-          <Route path="/studio/login" element={<StudioLogin />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-        <SiteFooter />
+      <Seo />
+      <div
+        className={`public-workspace flex min-h-screen flex-col ${pathname === '/' ? 'is-home' : ''} ${isConceptPreview ? 'is-concept-preview' : ''}`}
+      >
+        {!isConceptPreview && <SiteHeader />}
+        {!isConceptPreview && <StudioToolbar />}
+        <RouteErrorBoundary path={pathname}>
+          <Suspense
+            fallback={
+              <main
+                id="main-content"
+                className="page-shell flex-1 py-12"
+                role="status"
+              >
+                Loading page…
+              </main>
+            }
+          >
+            <Routes>
+              {publicPageRoutes.map(({ path, element }) => (
+                <Route key={path} path={path} element={element} />
+              ))}
+            </Routes>
+            {!isConceptPreview && <PageEffects />}
+          </Suspense>
+        </RouteErrorBoundary>
+        {!isConceptPreview && <SiteFooter />}
       </div>
     </StudioProvider>
   );

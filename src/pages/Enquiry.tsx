@@ -1,5 +1,6 @@
+import { publicEnquiryOrigin } from '../components/studio/deployment';
 import { useSearchParams } from 'react-router-dom';
-import { storyCoverId } from '../data/photoPlacements';
+import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
 import Photo from '../components/Photo';
 import DirectContact from '../components/enquiry/DirectContact';
 import EnquiryForm from '../components/enquiry/EnquiryForm';
@@ -18,16 +19,34 @@ export default function Enquiry() {
     });
   }
 
+  const publicEnquiry = publicEnquiryOrigin
+    ? new URL('/enquiry', publicEnquiryOrigin)
+    : undefined;
+  if (publicEnquiry) publicEnquiry.search = params.toString();
+
   return (
-    <main className="page-shell flex-1 py-10 lg:max-w-[1056px] lg:py-16">
-      <div className="grid items-start gap-8 lg:grid-cols-12">
-        <section className="flex min-w-0 flex-col gap-6 lg:col-span-7 lg:gap-8">
+    <main id="main-content" tabIndex={-1} className="enquiry-page flex-1">
+      <header className="booking-opening">
+        <div className="booking-title">
           <div>
             <p className="kicker">Studio Enquiry</p>
-            <h1 className="heading-serif mt-1 text-[32px] leading-tight lg:text-[56px]">
-              Tell us what you’re planning.
+            <h1 className="editorial-title">
+              Tell us what
+              <br /> you’re <em>planning.</em>
             </h1>
           </div>
+        </div>
+        <div className="booking-image">
+          <Photo
+            id={story ? storyCoverId(story.slug) : collectionPhotoId(category)}
+            priority
+            sizes="(max-width: 767px) 100vw, 48vw"
+          />
+        </div>
+      </header>
+      <div className="booking-workspace page-shell">
+        <section className="booking-form" aria-label="Your enquiry">
+          <p className="mb-4 text-sm text-on-muted">Tell us if you’re planning a wedding, engagement, pre-wedding portrait session or another event. You can also ask about candid photography and cinematic wedding films.</p>
           {storyTitle && (
             <article className="flex items-center justify-between gap-3 rounded-sm border border-outline bg-surface-card p-4">
               <div className="flex min-w-0 items-center gap-3">
@@ -59,20 +78,24 @@ export default function Enquiry() {
               </button>
             </article>
           )}
-          <EnquiryForm
-            category={category}
-            story={storyTitle}
-            onCategoryChange={(value) =>
-              updateSelection(
-                value,
-                value === category ? storyTitle : undefined,
-              )
-            }
-          />
+          {publicEnquiry ? (
+            <a className="primary-action" href={publicEnquiry.href}>
+              Continue to the public enquiry form
+            </a>
+          ) : (
+            <EnquiryForm
+              category={category}
+              story={storyTitle}
+              onCategoryChange={(value) =>
+                updateSelection(
+                  value,
+                  value === category ? storyTitle : undefined,
+                )
+              }
+            />
+          )}
         </section>
-        <div className="lg:col-span-5">
-          <DirectContact />
-        </div>
+        <DirectContact />
       </div>
     </main>
   );

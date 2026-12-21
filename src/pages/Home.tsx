@@ -1,153 +1,99 @@
+import { HomeAboutEditorial } from '../components/AboutEditorial';
+import { getAboutStory } from '../data/aboutStory';
 import { Link } from 'react-router-dom';
-import ButtonLink from '../components/ButtonLink';
 import Photo from '../components/Photo';
-import { collectionPhotoId } from '../data/photoPlacements';
-import { studioContacts } from '../data/contacts';
-import { categories, collections, type Category } from '../data/portfolio';
+import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
+import { stories } from '../data/portfolio';
+
+const openingStories = [stories[1], stories[0], stories[2], stories[3], stories[4], stories[5]];
+const openingSizes = [
+  '(max-width: 767px) 50vw, 33vw',
+  '(max-width: 767px) 25vw, 17vw',
+  '(max-width: 767px) 25vw, 33vw',
+  '(max-width: 767px) 50vw, 17vw',
+  '(max-width: 767px) 50vw, 17vw',
+  '(max-width: 767px) 50vw, 33vw',
+];
+const featuredStories = [stories[1], stories[3], stories[2]];
+const moments = [stories[6], stories[7], stories[4], stories[0], stories[2], stories[3], stories[5], stories[1]].filter(Boolean);
 
 export default function Home() {
+  const { visible: showAboutStory } = getAboutStory();
   return (
-    <main className="flex-1">
-      <section className="page-shell grid items-center gap-5 pb-10 pt-6 md:grid-cols-12 md:gap-8 md:py-16">
-        <div className="flex flex-col items-start gap-5 md:col-span-5 md:gap-6">
-          <div className="w-12 border-t border-gold" />
-          <h1 className="heading-serif text-[32px] leading-[1.15] md:text-[56px]">
-            Some moments stay with you.
-          </h1>
-          <p className="kicker">Portrait · Wedding · Travel</p>
-          <p className="max-w-prose text-sm leading-7 text-on-muted md:text-base">
-            Quiet documentary stories crafted like a printed album—preserving
-            natural light, family warmth, and unhurried moments across India.
-          </p>
-          <ButtonLink to="/work">Explore Our Work</ButtonLink>
-        </div>
-        <figure className="order-first md:order-none md:col-span-7">
-          <div className="aspect-[4/3] overflow-hidden rounded-sm bg-surface-image md:aspect-[3/2]">
-            <Photo id="home:hero" />
-          </div>
-          <figcaption className="mt-3 hidden justify-between gap-4 text-xs text-on-muted md:flex">
-            <span>Morning quiet before the pheras, Ahmedabad</span>
-            <span className="kicker shrink-0">Wedding</span>
-          </figcaption>
-        </figure>
-      </section>
-      <section className="border-t border-outline">
-        <div className="page-shell py-10 md:py-16">
-          <div className="mb-7 flex items-end justify-between gap-4 md:mb-10">
-            <div>
-              <p className="kicker">Collections</p>
-              <h2 className="heading-serif mt-1 text-3xl md:text-[40px]">
-                Our Work
-              </h2>
+    <main id="main-content" tabIndex={-1} className="new-home">
+      <section className="mosaic-opening" aria-labelledby="home-heading">
+        <div className="opening-mosaic" aria-hidden="true">
+          {openingStories.map((story, index) => (
+            <div className={`opening-frame opening-frame-${index + 1}`} key={story.slug}>
+              <Photo id={storyCoverId(story.slug)} editor={false} priority={index === 0} decorative sizes={openingSizes[index]} />
             </div>
-            <Link
-              to="/work"
-              className="shrink-0 border-b border-gold pb-1 text-xs md:text-sm"
-            >
-              View all stories
+          ))}
+        </div>
+        <div className="opening-wash" />
+        <div className="opening-welcome">
+          <p>Weddings · Portraits · Journeys</p>
+          <h1 id="home-heading">Shree <em>Capture</em></h1>
+          <span>Photographs, felt for a lifetime</span>
+          <Link to="/work">Enter the collection <span aria-hidden="true">↗</span></Link>
+        </div>
+        <a className="opening-index" href="#about">Scroll to explore <span aria-hidden="true">↓</span></a>
+      </section>
+
+      <section className="home-collections" aria-labelledby="collections-heading">
+        <div className="collections-heading"><p className="editorial-overline">Three ways of seeing</p><h2 id="collections-heading">Each day has its own <em>feeling.</em></h2></div>
+        <div className="collection-ribbon">
+          {(['Wedding', 'Portrait', 'Travel'] as const).map((category, index) => (
+            <Link to={`/work?category=${category.toLowerCase()}`} className={`collection-item collection-item-${index + 1}`} key={category}>
+              <Photo id={collectionPhotoId(category)} editor={false} sizes="(max-width: 767px) 80vw, 34vw" />
+              <span className="collection-name">{category}</span><span className="collection-number">0{index + 1}</span>
             </Link>
-          </div>
-          <div className="grid gap-8 md:grid-cols-12 md:items-start md:gap-8">
-            {categories.map((category) => (
-              <CollectionCard key={category} category={category} />
-            ))}
-          </div>
+          ))}
         </div>
       </section>
-      <section id="about" className="border-t border-outline">
-        <div className="page-shell grid gap-8 py-10 md:grid-cols-12 md:py-16">
-          <div className="md:col-span-4">
-            <p className="kicker">The Studio</p>
-            <h2 className="heading-serif mt-1 text-3xl md:text-[40px]">
-              Meet the Team
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-on-muted">
-              Two brothers working side by side—one watching the quiet gestures,
-              the other framing the light.
-            </p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 md:col-span-8">
-            {studioContacts.map((contact) => (
-              <TeamCard
-                key={contact.id}
-                name={contact.name}
-                focus={contact.focus}
-                description={contact.bio}
-              />
-            ))}
-          </div>
+
+      {showAboutStory ? <HomeAboutEditorial /> : <section className="home-introduction" id="about">
+        <figure className="introduction-image">
+          <Photo id="home:hero" editor={false} sizes="(max-width: 767px) 90vw, 35vw" />
+          <figcaption>A quiet moment before the day begins</figcaption>
+        </figure>
+        <div className="introduction-copy">
+          <p className="editorial-overline">The way we see it</p>
+          <h2>Let the day unfold.<br />We’ll keep what <em>matters.</em></h2>
+          <p>Shree Capture makes photographs of people, celebrations and places with patience and care. The in-between moments often become the ones we return to.</p>
+          <Link className="editorial-link" to="/about">A little about the studio <span aria-hidden="true">↗</span></Link>
+          <span className="signature-word">Shree Capture</span>
+        </div>
+      </section>}
+
+      <section className="home-stories" id="selected-stories">
+        <header className="section-title-row">
+          <div><p className="editorial-overline">A few stories, kept close</p><h2>Recently <em>remembered</em></h2></div>
+          <Link className="editorial-link" to="/stories">All stories <span aria-hidden="true">↗</span></Link>
+        </header>
+        <div className="editorial-projects">
+          {featuredStories.map((story, index) => (
+            <article className={`editorial-project editorial-project-${index + 1}`} key={story.slug}>
+              <Link to={`/story/${story.slug}`} aria-label={`Open ${story.title}`}>
+                <Photo id={storyCoverId(story.slug)} editor={false} sizes="(max-width: 767px) 88vw, 50vw" />
+              </Link>
+              <div className="project-caption"><p>{story.category} <span>·</span> {story.location}</p><h3><Link to={`/story/${story.slug}`}>{story.cardTitle ?? story.title}</Link></h3></div>
+            </article>
+          ))}
         </div>
       </section>
-      <section className="border-t border-outline">
-        <div className="page-shell py-10 md:py-16">
-          <div className="flex flex-col gap-6 border border-outline bg-surface-low p-6 md:flex-row md:items-center md:justify-between md:px-10 md:py-12">
-            <div>
-              <h2 className="heading-serif text-3xl md:text-[40px]">
-                Tell us what you’re planning.
-              </h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-on-muted">
-                Share your dates, city, or a story you felt drawn to—we’ll reply
-                personally on WhatsApp.
-              </p>
-            </div>
-            <ButtonLink to="/enquiry">Start an Enquiry</ButtonLink>
-          </div>
+
+      <section className="favorite-moments" aria-labelledby="moments-heading">
+        <header><p className="editorial-overline">A living album</p><h2 id="moments-heading">Our favorite <em>moments</em></h2><p>Small glimpses from the stories we’ve photographed.</p></header>
+        <div className="moments-mosaic">
+          {moments.map((story, index) => <Link to={`/story/${story.slug}`} className={`moment moment-${index + 1}`} aria-label={`View ${story.title}`} key={`${story.slug}-${index}`}><Photo id={storyCoverId(story.slug)} editor={false} sizes="(max-width: 767px) 50vw, 25vw" /></Link>)}
         </div>
+      </section>
+
+      <section className="home-closing">
+        <p className="editorial-overline">When you’re ready</p>
+        <h2>Tell us about the day<br />you’re <em>dreaming of.</em></h2>
+        <Link className="editorial-link" to="/enquiry">Begin a conversation <span aria-hidden="true">↗</span></Link>
       </section>
     </main>
-  );
-}
-
-const collectionLayout = {
-  Wedding: { frame: 'aspect-[16/9]', span: 'md:col-span-7' },
-  Portrait: { frame: 'aspect-[3/4]', span: 'md:col-span-5' },
-  Travel: { frame: 'aspect-[3/2] md:aspect-[16/9]', span: 'md:col-span-7' },
-};
-
-function CollectionCard({ category }: { category: Category }) {
-  const { description } = collections[category];
-  const { frame, span } = collectionLayout[category];
-
-  return (
-    <article className={`group relative ${span}`}>
-      <div className={`overflow-hidden rounded-sm bg-surface-image ${frame}`}>
-        <Photo
-          id={collectionPhotoId(category)}
-          className="transition-transform duration-500 group-hover:scale-[1.015]"
-        />
-      </div>
-      <div className="flex items-center justify-between gap-4 border-b border-outline py-4">
-        <h3 className="heading-serif text-2xl transition-colors group-hover:text-gold-ink md:text-[30px]">
-          <Link
-            to={`/work?category=${category.toLowerCase()}`}
-            className="after:absolute after:inset-0"
-            aria-label={`${category} photography collection`}
-          >
-            {category}
-          </Link>
-        </h3>
-        <span className="text-right text-xs text-on-muted">{description}</span>
-      </div>
-    </article>
-  );
-}
-
-function TeamCard({
-  name,
-  focus,
-  description,
-}: {
-  name: string;
-  focus: string;
-  description: string;
-}) {
-  return (
-    <article className="flex flex-col gap-3 border border-outline bg-surface-low p-5">
-      <header className="border-l-2 border-gold pl-3">
-        <h3 className="heading-serif text-xl">{name}</h3>
-        <p className="kicker mt-1">{focus}</p>
-      </header>
-      <p className="text-sm leading-6 text-on-muted">{description}</p>
-    </article>
   );
 }

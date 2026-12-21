@@ -1,53 +1,77 @@
+import { useLocation } from 'react-router-dom';
+import { portfolioEditorBase } from './deployment';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SavedPhoto } from '../../data/photoPlacements';
-import { StudioApiError, studioApi } from './api';
+import { studioApi, type StudioSession } from './api';
 import { StudioContext, type StudioState } from './studioContext';
+import { isSessionIdentity, useSession } from './useSession';
+
+function isPortfolioSession(value: unknown): value is StudioSession {
+  return (
+    isSessionIdentity(value) &&
+    (value.role === 'owner' || value.role === 'portfolio-editor')
+  );
+}
 
 export default function StudioProvider({ children }: { children: ReactNode }) {
   const [photos, setPhotos] = useState<StudioState['photos']>({});
-  const [session, setSession] = useState<boolean>();
-  const authenticated = session === true;
-  const [editing, setEditing] = useState(false);
+  const { session, status, refresh, update } = useSession(
+    '/studio/session',
+    isPortfolioSession,
+    !portfolioEditorBase,
+  );
+  const authenticated = status === 'authenticated';
+  const { search } = useLocation();
+  const [editing, setEditing] = useState(
+    () => new URLSearchParams(search).get('edit') === '1',
+  );
+  const sessionKey = session
+    ? [session.email, session.role, session.expiresAt].join(':')
+    : '';
+  function updateSession(value: StudioSession | null) {
+    if (!value) setEditing(false);
+    update(value);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
-    const options = { signal: controller.signal };
-    void studioApi<SavedPhoto[]>('/photos', options)
-      .then((placements) =>
-        setPhotos(
-          Object.fromEntries(placements.map((photo) => [photo.id, photo])),
-        ),
-      )
-      .catch(() => {
-        /* Bundled photos remain available if the API is offline. */
-      });
-    void studioApi<{ authenticated: boolean }>('/studio/session', options)
-      .then((result) =>
-        setSession((current) => current ?? result.authenticated),
-      )
-      .catch(() => {
-        /* An unavailable session endpoint keeps the site in public mode. */
-      });
-    return () => controller.abort();
+    let timeout: number | undefined;
+    const load = () => {
+      timeout = window.setTimeout(() => controller.abort(), 6000);
+      void studioApi<SavedPhoto[]>('/photos', { signal: controller.signal })
+        .then((placements) => {
+          if (controller.signal.aborted || !Array.isArray(placements)) return;
+          setPhotos((current) => {
+            const next = { ...current };
+            for (const photo of placements) {
+              if ((next[photo.id]?.revision ?? -1) < photo.revision)
+                next[photo.id] = photo;
+            }
+            return next;
+          });
+        })
+        .catch(() => {
+          // Bundled photos remain available if the API is offline.
+        })
+        .finally(() => window.clearTimeout(timeout));
+    };
+    if (import.meta.env.BASE_URL !== '/' || document.readyState === 'complete')
+      load();
+    else window.addEventListener('load', load, { once: true });
+    return () => {
+      window.removeEventListener('load', load);
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, []);
 
-  function updateAuthentication(value: boolean) {
-    setSession(value);
-    if (!value) setEditing(false);
-  }
-
   async function savePhoto(id: string, data: FormData) {
-    try {
-      const saved = await studioApi<SavedPhoto>(
-        `/photos/${encodeURIComponent(id)}`,
-        { method: 'PUT', body: data },
-      );
-      setPhotos((previous) => ({ ...previous, [id]: saved }));
-    } catch (error) {
-      if (error instanceof StudioApiError && error.status === 401)
-        updateAuthentication(false);
-      throw error;
-    }
+    if (!authenticated) throw new Error('Verify Studio access before saving.');
+    const saved = await studioApi<SavedPhoto>(
+      `/photos/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: data },
+    );
+    setPhotos((previous) => ({ ...previous, [id]: saved }));
   }
 
   return (
@@ -57,7 +81,11 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
         authenticated,
         editing: authenticated && editing,
         setEditing,
-        setAuthenticated: updateAuthentication,
+        setSession: updateSession,
+        sessionKey,
+        sessionStatus: status,
+        editingRequested: editing,
+        refreshSession: refresh,
         savePhoto,
       }}
     >
