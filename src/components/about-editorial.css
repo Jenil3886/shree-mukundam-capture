@@ -1,6 +1,4 @@
 .brothers-editorial {
-  --heritage-gold: #795624;
-  --heritage-rule: #bdab90;
   --heritage-spacing: clamp(48px, 6vw, 94px);
 }
 .brothers-shell {
@@ -29,7 +27,7 @@
 }
 .brothers-editorial .editorial-overline {
   margin: 0 0 15px;
-  color: var(--heritage-gold);
+  color: var(--gold-ink);
   font-size: 11px;
 }
 .brothers-copy {
@@ -86,8 +84,8 @@
 }
 .brothers-editorial .brothers-copy > .brothers-established {
   padding-inline-start: 11px;
-  border-inline-start: 1px solid var(--heritage-rule);
-  color: var(--heritage-gold);
+  border-inline-start: 1px solid var(--gold);
+  color: var(--gold-ink);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.13em;
@@ -103,7 +101,7 @@
 }
 .brothers-story-year {
   margin: clamp(12px, 2vw, 29px) 0 0;
-  color: #95713e;
+  color: var(--gold-ink);
   font: 400 clamp(58px, 8vw, 122px)/0.87 var(--display);
   letter-spacing: -0.06em;
 }
@@ -128,7 +126,7 @@
 }
 .brothers-portraits picture {
   aspect-ratio: 4 / 5;
-  background: #eee3d1;
+  background: var(--paper-deep);
 }
 .brothers-portraits img {
   height: 100%;
@@ -151,15 +149,15 @@
 }
 .brothers-belief {
   padding-block: var(--heritage-spacing);
-  color: #f7f0e5;
-  background: #2b2621;
+  color: var(--on-dark);
+  background: var(--charcoal);
 }
 .brothers-editorial .brothers-belief .editorial-overline {
-  color: #e1bd82;
+  color: var(--gold-on-dark);
 }
 .brothers-belief .brothers-copy > p:last-child,
 .brothers-principles p {
-  color: #e1d7cb;
+  color: var(--muted-on-dark);
 }
 .brothers-principles {
   display: grid;
@@ -172,7 +170,7 @@
 .brothers-principles li {
   min-width: 0;
   padding-top: 14px;
-  border-top: 1px solid #927748;
+  border-top: 1px solid var(--gold);
 }
 .brothers-principles h3 {
   font-size: clamp(24px, 2.6vw, 36px);

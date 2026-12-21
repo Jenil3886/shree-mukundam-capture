@@ -230,7 +230,7 @@ export default function EnquiryForm({
       </section>
       <div className="form-submit">
         {error && (
-          <p className="mb-2 text-sm text-red-800" role="alert">
+          <p className="mb-2 text-sm text-status-error" role="alert">
             {error}
           </p>
         )}
