@@ -45,6 +45,7 @@ class RouteErrorBoundary extends Component<
 
 export default function App() {
   const { pathname } = useLocation();
+  const packagesPage = /^\/packages(?:\/|$)/.test(pathname);
   const isConceptPreview =
     import.meta.env.DEV && pathname.startsWith('/__concepts/');
   return (
@@ -54,7 +55,7 @@ export default function App() {
         className={`public-workspace flex min-h-screen flex-col ${pathname === '/' ? 'is-home' : ''} ${isConceptPreview ? 'is-concept-preview' : ''}`}
       >
         {!isConceptPreview && <SiteHeader />}
-        {!isConceptPreview && <StudioToolbar />}
+        {!isConceptPreview && !packagesPage && <StudioToolbar />}
         <RouteErrorBoundary path={pathname}>
           <Suspense
             fallback={

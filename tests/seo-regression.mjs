@@ -10,6 +10,7 @@ const publicPaths = [
   '/work',
   '/stories',
   '/about',
+  '/packages',
   '/enquiry',
   ...stories.map(({ slug }) => '/story/' + slug),
 ];
@@ -38,6 +39,9 @@ test('built HTML contains crawlable content and route-specific metadata', async 
     [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]),
     publicPaths.map((path) => canonicalOrigin + path),
   );
+  const shared = await artifact('/packages/shared/index.html');
+  assert.match(htmlHead(shared), /name="robots" content="noindex, nofollow"/);
+  assert.doesNotMatch(sitemap, /packages\/shared/);
   const titles = new Set();
   const descriptions = new Set();
   const links = new Set();

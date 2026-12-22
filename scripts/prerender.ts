@@ -65,18 +65,29 @@ export function prerender(): Plugin {
             rollupOptions: { output: { entryFileNames: 'render.mjs' } },
           },
         });
-        const { render, privateLogin, publicRoutes, sitemapUrls } =
-          (await import(
-            pathToFileURL(resolve(scratch, 'render.mjs')).href
-          )) as {
-            render(
-              path: string,
-            ): Promise<{ head: string; body: string; entry?: string }>;
-            privateLogin: string;
-            publicRoutes: string[];
-            sitemapUrls(): string[];
-          };
-        for (const path of [...publicRoutes, privateLogin, '/404.html']) {
+        const {
+          render,
+          privateLogin,
+          publicRoutes,
+          sharedPackages,
+          sitemapUrls,
+        } = (await import(
+          pathToFileURL(resolve(scratch, 'render.mjs')).href
+        )) as {
+          render(
+            path: string,
+          ): Promise<{ head: string; body: string; entry?: string }>;
+          privateLogin: string;
+          sharedPackages: string;
+          publicRoutes: string[];
+          sitemapUrls(): string[];
+        };
+        for (const path of [
+          ...publicRoutes,
+          privateLogin,
+          sharedPackages,
+          '/404.html',
+        ]) {
           const page = await render(path);
           const target = resolve(
             out,

@@ -8,6 +8,7 @@ const navigation = [
   { label: 'Portfolio', to: '/work' },
   { label: 'About', to: '/#about' },
   { label: 'Stories', to: '/stories' },
+  { label: 'Packages', to: '/packages' },
   { label: 'Contact', to: '/enquiry' },
 ];
 
@@ -65,7 +66,10 @@ export default function SiteHeader() {
       return pathname === '/' && hash === '#about' ? 'location' : undefined;
     }
     if (to === '/' && hash === '#about') return undefined;
-    return pathname === to ? 'page' : undefined;
+    return (pathname.replace(/\/$/, '') || '/') === to ||
+      (to === '/packages' && pathname.startsWith('/packages/'))
+      ? 'page'
+      : undefined;
   }
 
   const desktopLink = ({ label, to }: (typeof navigation)[number]) => (
