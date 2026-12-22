@@ -4,7 +4,12 @@ import App from '../App';
 import { pageFor } from '../routes';
 import { headTags } from './metadata';
 
-export { privateLogin, publicRoutes, sitemapUrls } from './metadata';
+export {
+  privateLogin,
+  publicRoutes,
+  sharedPackages,
+  sitemapUrls,
+} from './metadata';
 
 function escapeHtml(value: string) {
   return value.replace(

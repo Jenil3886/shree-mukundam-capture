@@ -66,3 +66,20 @@ function formatPreferredDate(value: string): string {
 export function createWhatsAppUrl(phone: string, message: string): string {
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
+
+export function createPackageEnquiryMessage(
+  name: string,
+  quotationUrl: string,
+  price?: string,
+): string {
+  return [
+    'Hello Shree Capture,',
+    "I'd like to discuss and customize the following photography package.",
+    [
+      `*Package:* ${name}`,
+      ...(price ? [`*Package Price:* ${price}`] : []),
+    ].join('\n'),
+    `*Quotation Link:*\n${quotationUrl}`,
+    'Please let me know the available customization options.',
+  ].join('\n\n');
+}

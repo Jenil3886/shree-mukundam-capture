@@ -138,7 +138,9 @@ test(
             const message = argument.description ?? argument.value;
             if (
               typeof message === 'string' &&
-              /hydration|Minified React error|called use\(\) to suspend/i.test(message)
+              /hydration|Minified React error|called use\(\) to suspend/i.test(
+                message,
+              )
             )
               browserErrors.push(message);
           }
@@ -302,7 +304,7 @@ test(
       );
       assert.deepEqual(names, [
         ['Home', 'Portfolio', 'About'],
-        ['Stories', 'Contact'],
+        ['Stories', 'Packages', 'Contact'],
       ]);
       for (const group of desktop) {
         assert.deepEqual(group.overflow, ['visible', 'visible']);
@@ -473,7 +475,7 @@ test(
         assert.deepEqual(layout.viewport, [0, 0, width, height]);
         assert.deepEqual(
           layout.links.map((link) => link.label),
-          ['Home', 'Portfolio', 'About', 'Stories', 'Contact'],
+          ['Home', 'Portfolio', 'About', 'Stories', 'Packages', 'Contact'],
         );
         assert.ok(
           layout.links.every(

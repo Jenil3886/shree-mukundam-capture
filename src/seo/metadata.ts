@@ -56,6 +56,12 @@ const pages = {
       photoPlacements[storyCoverId('stone-courtyard-artisan')],
     label: 'About',
   },
+  '/packages': {
+    title: 'Photography Packages & Sample Quotations',
+    description: 'Browse Shree Capture photography coverage, deliverables and sample pricing. Request a custom quotation for your celebration.',
+    image: photoPlacements[storyCoverId('sunlit-courtyard-haldi')],
+    label: 'Packages',
+  },
   '/enquiry': {
     title: 'Enquire About a Wedding or Portrait Shoot',
     description:
@@ -70,6 +76,7 @@ export const publicRoutes = [
   ...stories.map((story) => '/story/' + story.slug),
 ];
 export const privateLogin = '/studio/login';
+export const sharedPackages = '/packages/shared';
 
 type HeadTag = {
   tag: 'title' | 'meta' | 'link' | 'script';
@@ -101,6 +108,9 @@ export function headTags(
   });
   if (aboutPreview) {
     return [title('About Story Preview'), meta('robots', 'noindex, nofollow')];
+  }
+  if (path === sharedPackages) {
+    return [title('Sample Quotation'), meta('robots', 'noindex, nofollow')];
   }
   if (privateBuild || editing || login || (!page && !story)) {
     return [

@@ -35,6 +35,7 @@ const home = route('Home', () => import('./pages/Home'));
 const work = route('OurWork', () => import('./pages/OurWork'));
 const story = route('PhotoStory', () => import('./pages/PhotoStory'));
 const about = route('About', () => import('./pages/About'));
+const packages = route('Packages', () => import('./pages/Packages'));
 const enquiry = route('Enquiry', () => import('./pages/Enquiry'));
 const studioLogin = route('StudioLogin', () => import('./pages/StudioLogin'));
 const missing = route('NotFound', () => import('./pages/NotFound'));
@@ -52,6 +53,8 @@ export const publicPageRoutes = [
   { path: '/stories', page: work, element: <work.Page editorial /> },
   { path: '/story/:slug', page: story, element: <story.Page /> },
   { path: '/about', page: about, element: <about.Page /> },
+  { path: '/packages', page: packages, element: <packages.Page /> },
+  { path: '/packages/shared', page: packages, element: <packages.Page shared /> },
   { path: '/enquiry', page: enquiry, element: <enquiry.Page /> },
   { path: '/studio/login', page: studioLogin, element: <studioLogin.Page /> },
   ...(import.meta.env.DEV

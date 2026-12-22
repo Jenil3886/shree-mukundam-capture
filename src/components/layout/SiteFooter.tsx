@@ -88,6 +88,7 @@ export default function SiteFooter() {
             <Link to="/work">Portfolio</Link>
             <Link to="/about">About the Studio</Link>
             <Link to="/stories">Stories</Link>
+            <Link to="/packages">Packages</Link>
             <Link to="/enquiry">Contact</Link>
           </nav>
 

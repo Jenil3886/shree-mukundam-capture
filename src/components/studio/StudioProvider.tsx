@@ -15,13 +15,14 @@ function isPortfolioSession(value: unknown): value is StudioSession {
 
 export default function StudioProvider({ children }: { children: ReactNode }) {
   const [photos, setPhotos] = useState<StudioState['photos']>({});
+  const { search, pathname } = useLocation();
+  const packagesPage = /^\/packages(?:\/|$)/.test(pathname);
   const { session, status, refresh, update } = useSession(
     '/studio/session',
     isPortfolioSession,
-    !portfolioEditorBase,
+    !portfolioEditorBase && !packagesPage,
   );
-  const authenticated = status === 'authenticated';
-  const { search } = useLocation();
+  const authenticated = !packagesPage && status === 'authenticated';
   const [editing, setEditing] = useState(
     () => new URLSearchParams(search).get('edit') === '1',
   );
@@ -34,6 +35,7 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
+    if (packagesPage) return;
     const controller = new AbortController();
     const { signal } = controller;
     let pending = false;
@@ -71,7 +73,7 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', load);
       controller.abort();
     };
-  }, []);
+  }, [packagesPage]);
 
   async function savePhoto(id: string, data: FormData) {
     if (!authenticated) throw new Error('Verify Studio access before saving.');

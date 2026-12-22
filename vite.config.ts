@@ -5,9 +5,10 @@ import { prerender } from './scripts/prerender.ts';
 import { previewSeo } from './scripts/previewSeo.ts';
 import { aboutHeroSizes, aboutHeroWidths } from './src/data/aboutHeroLayout.ts';
 
-const proxy = { '/api': 'http://127.0.0.1:3001' };
+const proxy = { '/api': process.env.SHREE_DEV_API_TARGET || 'http://127.0.0.1:3001' };
 
 export default defineConfig({
+  cacheDir: process.env.SHREE_DEV_VITE_CACHE,
   plugins: [
     react(),
     prerender(),
