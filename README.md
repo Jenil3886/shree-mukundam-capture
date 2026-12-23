@@ -8,10 +8,13 @@ portfolio editor after the password is saved.
 
 ## Run locally
 
-Use Node.js 22.18 or newer and npm. Copy `.env.example` to `.env` and set
-`VITE_API_BASE_URL` to the backend API URL, including `/api`, and
-`VITE_STUDIO_URL` to the private Studio origin. Run the Express API separately
-from the backend repository.
+Use Node.js 24.24.0 for the combined stack. Start all three services with
+`npm run dev:stack` from the backend repository, or run the Express backend
+separately. Leave `VITE_API_BASE_URL` unset or set it to `/api` for local
+development. Vite serves the frontend and forwards `/api` unchanged to
+`http://127.0.0.1:3001`. Set `SHREE_DEV_API_TARGET` in the Vite process
+environment for a different local backend address. Set `VITE_STUDIO_URL` to
+the private Studio origin when running the apps separately.
 
 ```sh
 npm ci
@@ -27,13 +30,14 @@ same-site. The public site uses bundled photos when the API is unavailable.
 
 Run `npm run build` and serve `dist/` as a static site. Configure the host's
 SPA fallback to `index.html` so direct visits such as `/studio/login` work.
-Set `VITE_STUDIO_URL` to the private Studio's HTTPS origin and set
-`VITE_API_BASE_URL` in both apps to the same HTTPS API URL, including `/api`.
-Use same-site custom domains and `SameSite=Lax` for reliable shared cookies.
-Keep the frontend origin in sync with the API's `SITE_ORIGIN`. If the public
-site proxies `/api`, forward only `/api/photos`, `/api/enquiries`, and the
-portfolio session routes under `/api/studio`, and keep `/api/workspace` private
-to the Studio origin. Cookies set on different proxy hosts are separate.
+Set `VITE_API_BASE_URL` to the dedicated HTTPS backend URL including `/api`
+for the standalone public build. Set `VITE_STUDIO_URL` to the private Studio
+origin and `VITE_PORTFOLIO_EDITOR_URL` to the backend-hosted portfolio editor.
+The backend-hosted editor uses relative `/api` and shares the private Studio's
+host-only session cookie. The public site keeps its own configured
+`SITE_ORIGIN` for enquiry submission. See the backend repository's
+`RENDER-SAME-ORIGIN.md` for the release configuration.
+
 
 Photo placement IDs are derived from `src/data/photoPlacements.ts` and the
 portfolio's stable story and photo IDs. Register new placements in the backend's

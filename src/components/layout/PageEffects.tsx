@@ -13,7 +13,7 @@ export default function PageEffects() {
   useLayoutEffect(() => {
     const oldRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
-    const url = pathname + search + hash;
+
     const previous = previousPath.current;
     previousPath.current = pathname;
     const firstRender = previous === undefined;
@@ -22,8 +22,14 @@ export default function PageEffects() {
     let saved = navigation === 'POP' ? positions.current.get(key) : undefined;
     if (firstRender && saved === undefined) {
       try {
-        const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
-        if (stored?.url === url && Number.isFinite(stored.top))
+        const raw = sessionStorage.getItem(storageKey);
+        sessionStorage.removeItem(storageKey);
+        const stored = JSON.parse(raw ?? 'null');
+        if (
+          stored?.key === key &&
+          stored.pathname === pathname &&
+          Number.isFinite(stored.top)
+        )
           saved = stored.top;
       } catch {
         // The browser can still handle scrolling when storage is unavailable.
@@ -60,9 +66,13 @@ export default function PageEffects() {
     };
     const persist = () => {
       try {
+        if (hash || search || pathname.startsWith('/packages/shared')) {
+          sessionStorage.removeItem(storageKey);
+          return;
+        }
         sessionStorage.setItem(
           storageKey,
-          JSON.stringify({ url, top: window.scrollY }),
+          JSON.stringify({ key, pathname, top: window.scrollY }),
         );
       } catch {
         // In-memory route restoration still works.
