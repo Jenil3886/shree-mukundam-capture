@@ -60,7 +60,9 @@ with noindex metadata and without a public sitemap.
 
 ### Render configuration to apply only with release approval
 
-The site still publishes `dist`. Replace the public service’s wildcard
+The site still publishes `dist`. The committed `render.yaml` records the intended
+settings for the existing service; verify saved Dashboard settings separately.
+Pin `NODE_VERSION=24.24.0` for Render builds. Replace the public service’s wildcard
 `/* → /index.html` rewrite with these **Rewrite** rules. Root `/` uses
 the generated `index.html`.
 

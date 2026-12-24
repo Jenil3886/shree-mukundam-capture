@@ -1,0 +1,105 @@
+# Reference for the existing public Static Site; do not create a duplicate service.
+# Existing Dashboard rules must be checked/applied separately from a code deploy.
+services:
+  - type: web
+    name: shree-capture
+    runtime: static
+    buildCommand: npm ci --include=dev && npm run lint && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: VITE_API_BASE_URL
+        value: https://shree-capture-api.onrender.com/api
+      - key: VITE_STUDIO_URL
+        value: https://studio-shreecapture.onrender.com
+      - key: VITE_PORTFOLIO_EDITOR_URL
+        value: https://studio-shreecapture.onrender.com/portfolio/
+      - key: VITE_PUBLIC_SITE_URL
+        value: https://shree-capture.onrender.com
+    routes:
+      - type: rewrite
+        source: /services/wedding-photography
+        destination: /services/wedding-photography/index.html
+      - type: rewrite
+        source: /services/portrait-photography
+        destination: /services/portrait-photography/index.html
+      - type: rewrite
+        source: /packages
+        destination: /packages/index.html
+      - type: rewrite
+        source: /packages/shared
+        destination: /packages/shared/index.html
+      - type: rewrite
+        source: /work
+        destination: /work/index.html
+      - type: rewrite
+        source: /stories
+        destination: /stories/index.html
+      - type: rewrite
+        source: /about
+        destination: /about/index.html
+      - type: rewrite
+        source: /enquiry
+        destination: /enquiry/index.html
+      - type: rewrite
+        source: /story/:slug
+        destination: /story/:slug/index.html
+      - type: rewrite
+        source: /studio/login
+        destination: /studio/login/index.html
+    headers:
+      - path: /
+        name: Cache-Control
+        value: no-cache
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache
+      - path: /**/*.html
+        name: Cache-Control
+        value: no-cache
+      - path: /robots.txt
+        name: Cache-Control
+        value: no-cache
+      - path: /sitemap.xml
+        name: Cache-Control
+        value: no-cache
+      - path: /build-info.json
+        name: Cache-Control
+        value: no-cache
+      - path: /studio/*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /services/wedding-photography
+        name: Cache-Control
+        value: no-cache
+      - path: /services/portrait-photography
+        name: Cache-Control
+        value: no-cache
+      - path: /packages
+        name: Cache-Control
+        value: no-cache
+      - path: /packages/shared
+        name: Cache-Control
+        value: no-cache
+      - path: /work
+        name: Cache-Control
+        value: no-cache
+      - path: /stories
+        name: Cache-Control
+        value: no-cache
+      - path: /about
+        name: Cache-Control
+        value: no-cache
+      - path: /enquiry
+        name: Cache-Control
+        value: no-cache
+      - path: /story/*
+        name: Cache-Control
+        value: no-cache
+      - path: /studio/login
+        name: Cache-Control
+        value: no-cache
