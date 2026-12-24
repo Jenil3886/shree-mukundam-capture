@@ -28,14 +28,13 @@ Run `npm run build` and serve `dist/` as a static site. Use the explicit route
 rewrites below and preserve 404 responses for unknown paths.
 Set `VITE_API_BASE_URL` to the dedicated HTTPS backend URL including `/api`
 for the standalone public build. Set `VITE_STUDIO_URL` to the private Studio
-origin and `VITE_PORTFOLIO_EDITOR_URL` to the backend-hosted portfolio editor.
+origin and `VITE_PORTFOLIO_EDITOR_URL` to the Studio-hosted portfolio editor.
 Use the [production template](.env.production.example) for build-time values.
 Keep database, email and storage credentials in the backend environment.
-The backend-hosted editor uses relative `/api` and shares the private Studio's
+The Studio-hosted editor uses relative `/api` and shares the private Studio's
 host-only session cookie. The public site keeps its own configured
 `SITE_ORIGIN` for enquiry submission. See the backend repository's
 `RENDER-SAME-ORIGIN.md` for the release configuration.
-
 
 Photo placement IDs are derived from `src/data/photoPlacements.ts` and the
 portfolio's stable story and photo IDs. Register new placements in the backend's
@@ -65,18 +64,18 @@ The site still publishes `dist`. Replace the public service’s wildcard
 `/* → /index.html` rewrite with these **Rewrite** rules. Root `/` uses
 the generated `index.html`.
 
-| Source | Destination |
-| --- | --- |
-| `/services/wedding-photography` | `/services/wedding-photography/index.html` |
+| Source                           | Destination                                 |
+| -------------------------------- | ------------------------------------------- |
+| `/services/wedding-photography`  | `/services/wedding-photography/index.html`  |
 | `/services/portrait-photography` | `/services/portrait-photography/index.html` |
-| `/packages` | `/packages/index.html` |
-| `/packages/shared` | `/packages/shared/index.html` |
-| `/work` | `/work/index.html` |
-| `/stories` | `/stories/index.html` |
-| `/about` | `/about/index.html` |
-| `/enquiry` | `/enquiry/index.html` |
-| `/story/:slug` | `/story/:slug/index.html` |
-| `/studio/login` | `/studio/login/index.html` |
+| `/packages`                      | `/packages/index.html`                      |
+| `/packages/shared`               | `/packages/shared/index.html`               |
+| `/work`                          | `/work/index.html`                          |
+| `/stories`                       | `/stories/index.html`                       |
+| `/about`                         | `/about/index.html`                         |
+| `/enquiry`                       | `/enquiry/index.html`                       |
+| `/story/:slug`                   | `/story/:slug/index.html`                   |
+| `/studio/login`                  | `/studio/login/index.html`                  |
 
 Render serves existing files before rewriting (see [Render's rules documentation](https://render.com/docs/redirects-rewrites)).
 Check both slash variants and the literal index URL after deployment. The
@@ -89,10 +88,9 @@ to the homepage or serve the branded error page with a 200 response.
 Keep `index.html`, route documents, `robots.txt`, `sitemap.xml` and
 `build-info.json` revalidatable. Apply long-lived immutable caching only to
 fingerprinted files in `/assets/*`. Add `X-Robots-Tag: noindex, nofollow` at
-`/studio/login` on the public static service and across the legacy Studio
-handoff if the dashboard permits route headers. The emitted login and handoff
-HTML also carry noindex metadata. The canonical Studio and hosted visual
-editor retain their backend response headers and authentication.
+`/studio/login` on the public static service and across the Studio static service if the dashboard permits route headers. The emitted login and handoff
+HTML also carry noindex metadata. The canonical Studio and private visual editor use the Studio static service’s
+noindex headers and the backend’s authorization through `/api`.
 
 ### Search Console, Bing and Business Profile
 

@@ -36,38 +36,3 @@ jobs:
           preview_pid=$!
           trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
           npm run test:header-hover
-
-  deploy-editor:
-    needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/Production'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: hosted-portfolio-production
-      cancel-in-progress: true
-    timeout-minutes: 22
-    env:
-      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_STUDIO_DEPLOY_HOOK }}
-    steps:
-      - name: Refresh and verify both portfolio surfaces
-        run: |
-          if [[ -z "$RENDER_DEPLOY_HOOK" ]]; then
-            echo '::error::Set RENDER_STUDIO_DEPLOY_HOOK to the canonical API Web Service deploy hook.'
-            exit 1
-          fi
-          # A backend release or a simultaneous Studio release can already
-          # have packaged this exact portfolio revision.
-          if ! hosted=$(curl -fsS --max-time 10 https://shree-capture-api.onrender.com/build-info.json) ||
-            ! jq -e --arg sha "$GITHUB_SHA" '.portfolioCommit == $sha' <<< "$hosted" >/dev/null; then
-            curl -fsS --max-time 30 --request POST "$RENDER_DEPLOY_HOOK" --output /dev/null
-          fi
-          for ((attempt=1; attempt<=50; attempt++)); do
-            if hosted=$(curl -fsS --max-time 10 https://shree-capture-api.onrender.com/build-info.json) &&
-              public=$(curl -fsS --max-time 10 "https://shree-capture.onrender.com/build-info.json?release=$GITHUB_SHA") &&
-              jq -e --arg sha "$GITHUB_SHA" '.portfolioCommit == $sha' <<< "$hosted" >/dev/null &&
-              jq -e --arg sha "$GITHUB_SHA" '.portfolioCommit == $sha' <<< "$public" >/dev/null; then
-              exit 0
-            fi
-            sleep 10
-          done
-          echo '::error::The hosted editor and public site did not both report the expected commit.'
-          exit 1
