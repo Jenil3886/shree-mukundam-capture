@@ -297,3 +297,11 @@ test('the built site keeps the public About content while the redesign awaits ap
     assert.doesNotMatch(html, /"@type"\s*:\s*"Person"/);
   }
 });
+
+test('the public enquiry page keeps its form when an editor handoff target is configured', async () => {
+  const html = await artifact('/enquiry/index.html');
+  assert.match(html, /<form\b/);
+  assert.match(html, /Your name/);
+  assert.match(html, /Phone number/);
+  assert.doesNotMatch(html, /Continue to the public enquiry form/);
+});

@@ -43,8 +43,32 @@ services:
         source: /enquiry
         destination: /enquiry/index.html
       - type: rewrite
-        source: /story/:slug
-        destination: /story/:slug/index.html
+        source: /story/outdoor-portraits
+        destination: /story/outdoor-portraits/index.html
+      - type: rewrite
+        source: /story/evening-pheras-udaipur
+        destination: /story/evening-pheras-udaipur/index.html
+      - type: rewrite
+        source: /story/dawn-on-the-ghats
+        destination: /story/dawn-on-the-ghats/index.html
+      - type: rewrite
+        source: /story/sunlit-courtyard-haldi
+        destination: /story/sunlit-courtyard-haldi/index.html
+      - type: rewrite
+        source: /story/stone-courtyard-artisan
+        destination: /story/stone-courtyard-artisan/index.html
+      - type: rewrite
+        source: /story/salt-flats-kutch
+        destination: /story/salt-flats-kutch/index.html
+      - type: rewrite
+        source: /story/before-the-baraat-surat
+        destination: /story/before-the-baraat-surat/index.html
+      - type: rewrite
+        source: /story/quiet-monasteries-spiti
+        destination: /story/quiet-monasteries-spiti/index.html
+      - type: rewrite
+        source: /story/afternoon-colonnade-portraits
+        destination: /story/afternoon-colonnade-portraits/index.html
       - type: rewrite
         source: /studio/login
         destination: /studio/login/index.html

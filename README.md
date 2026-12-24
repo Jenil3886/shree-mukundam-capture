@@ -31,6 +31,8 @@ for the standalone public build. Set `VITE_STUDIO_URL` to the private Studio
 origin and `VITE_PORTFOLIO_EDITOR_URL` to the Studio-hosted portfolio editor.
 Use the [production template](.env.production.example) for build-time values.
 Keep database, email and storage credentials in the backend environment.
+`VITE_PUBLIC_SITE_URL` is an editor handoff target; the public root build ignores
+it and always renders its enquiry form.
 The Studio-hosted editor uses relative `/api` and shares the private Studio's
 host-only session cookie. The public site keeps its own configured
 `SITE_ORIGIN` for enquiry submission. See the backend repository's
@@ -66,18 +68,30 @@ Pin `NODE_VERSION=24.24.0` for Render builds. Replace the public service’s wil
 `/* → /index.html` rewrite with these **Rewrite** rules. Root `/` uses
 the generated `index.html`.
 
-| Source                           | Destination                                 |
-| -------------------------------- | ------------------------------------------- |
-| `/services/wedding-photography`  | `/services/wedding-photography/index.html`  |
-| `/services/portrait-photography` | `/services/portrait-photography/index.html` |
-| `/packages`                      | `/packages/index.html`                      |
-| `/packages/shared`               | `/packages/shared/index.html`               |
-| `/work`                          | `/work/index.html`                          |
-| `/stories`                       | `/stories/index.html`                       |
-| `/about`                         | `/about/index.html`                         |
-| `/enquiry`                       | `/enquiry/index.html`                       |
-| `/story/:slug`                   | `/story/:slug/index.html`                   |
-| `/studio/login`                  | `/studio/login/index.html`                  |
+| Source                                 | Destination                                       |
+| -------------------------------------- | ------------------------------------------------- |
+| `/services/wedding-photography`        | `/services/wedding-photography/index.html`        |
+| `/services/portrait-photography`       | `/services/portrait-photography/index.html`       |
+| `/packages`                            | `/packages/index.html`                            |
+| `/packages/shared`                     | `/packages/shared/index.html`                     |
+| `/work`                                | `/work/index.html`                                |
+| `/stories`                             | `/stories/index.html`                             |
+| `/about`                               | `/about/index.html`                               |
+| `/enquiry`                             | `/enquiry/index.html`                             |
+| `/story/outdoor-portraits`             | `/story/outdoor-portraits/index.html`             |
+| `/story/evening-pheras-udaipur`        | `/story/evening-pheras-udaipur/index.html`        |
+| `/story/dawn-on-the-ghats`             | `/story/dawn-on-the-ghats/index.html`             |
+| `/story/sunlit-courtyard-haldi`        | `/story/sunlit-courtyard-haldi/index.html`        |
+| `/story/stone-courtyard-artisan`       | `/story/stone-courtyard-artisan/index.html`       |
+| `/story/salt-flats-kutch`              | `/story/salt-flats-kutch/index.html`              |
+| `/story/before-the-baraat-surat`       | `/story/before-the-baraat-surat/index.html`       |
+| `/story/quiet-monasteries-spiti`       | `/story/quiet-monasteries-spiti/index.html`       |
+| `/story/afternoon-colonnade-portraits` | `/story/afternoon-colonnade-portraits/index.html` |
+| `/studio/login`                        | `/studio/login/index.html`                        |
+
+Keep story rules explicit. A wildcard rewrite to a nonexistent story file can
+return an empty 200 on the host. Add a corresponding rule when publishing a new
+story, and verify unknown stories remain HTTP 404.
 
 Render serves existing files before rewriting (see [Render's rules documentation](https://render.com/docs/redirects-rewrites)).
 Check both slash variants and the literal index URL after deployment. The

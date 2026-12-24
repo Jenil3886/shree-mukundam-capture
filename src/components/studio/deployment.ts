@@ -22,6 +22,8 @@ if (portfolioEditorBase && !portfolioEditorBase.pathname.endsWith('/')) {
   portfolioEditorBase.pathname += '/';
 }
 
-export const publicEnquiryOrigin = configuredHttpsUrl(
-  import.meta.env.VITE_PUBLIC_SITE_URL,
-);
+// The public build always owns its enquiry form; only the private editor hands off.
+export const publicEnquiryOrigin =
+  import.meta.env.BASE_URL === '/'
+    ? undefined
+    : configuredHttpsUrl(import.meta.env.VITE_PUBLIC_SITE_URL);
