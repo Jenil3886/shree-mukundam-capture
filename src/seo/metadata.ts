@@ -1,3 +1,5 @@
+import { services } from '../data/services';
+import { bundledDimensions } from '../data/photoVariants';
 import { approvedAboutStory } from '../data/aboutStory';
 import {
   studioContacts,
@@ -9,13 +11,18 @@ import {
   photoPlacements,
   storyCoverId,
   galleryPhotoId,
+  collectionPhotoId,
 } from '../data/photoPlacements';
 import { stories } from '../data/portfolio';
 
 const origin = new URL(
   import.meta.env.VITE_SITE_URL || 'https://shree-capture.onrender.com',
 );
-if (origin.protocol !== 'https:' || origin.href !== origin.origin + '/') {
+if (
+  origin.protocol !== 'https:' ||
+  /^(localhost|.*\.localhost|127\..*|\[::1\])$/.test(origin.hostname) ||
+  origin.href !== origin.origin + '/'
+) {
   throw new Error('VITE_SITE_URL must be a bare HTTPS origin.');
 }
 const absolute = (path: string) => new URL(path, origin).href;
@@ -26,9 +33,9 @@ const approvedAbout = approvedAboutStory();
 
 const pages = {
   '/': {
-    title: 'Wedding, Portrait & Travel Photography in India',
+    title: 'Photography & Cinematography Studio in Surat',
     description:
-      'Shree Capture documents candid wedding moments, natural-light portraits and travel stories across India.',
+      'Three brothers behind Shree Capture photograph weddings and portraits and create cinematic films in Surat, Gujarat. Explore our work and enquire about your date.',
     image: photoPlacements['home:hero'],
     label: 'Home',
   },
@@ -47,32 +54,34 @@ const pages = {
     label: 'Stories',
   },
   '/about': {
-    title: approvedAbout?.seo.title ?? 'About Our Photography Studio',
+    title:
+      approvedAbout?.seo.title ??
+      'About the Three Brothers Behind Our Surat Studio',
     description:
       approvedAbout?.seo.description ??
-      'Meet Shree Capture, an India-based photography studio drawn to candid gestures, natural light and the people behind each celebration.',
-    image:
-      approvedAbout?.hero ??
-      photoPlacements[storyCoverId('stone-courtyard-artisan')],
+      'Meet Shree Capture, a photography and cinematography studio founded by three brothers serving Surat, Gujarat. Discover how we approach family celebrations.',
+    image: approvedAbout?.hero ?? photoPlacements['home:hero'],
     label: 'About',
   },
   '/packages': {
-    title: 'Photography Packages & Sample Quotations',
-    description: 'Browse Shree Capture photography coverage, deliverables and sample pricing. Request a custom quotation for your celebration.',
+    title: 'Wedding Photography Packages in Surat',
+    description:
+      'Compare wedding coverage, teams and deliverables with Shree Capture. Request a custom photography quotation for your functions in Surat.',
     image: photoPlacements[storyCoverId('sunlit-courtyard-haldi')],
     label: 'Packages',
   },
   '/enquiry': {
-    title: 'Enquire About a Wedding or Portrait Shoot',
+    title: 'Contact Our Surat Photography Team',
     description:
-      'Contact Shree Capture to discuss wedding coverage, a pre-wedding or engagement portrait session, or photography for an event in India.',
-    image: photoPlacements[storyCoverId('sunlit-courtyard-haldi')],
+      'Call, WhatsApp or send Shree Capture an enquiry about a wedding, film, portrait session or event in Surat. Share your date and location to check availability.',
+    image: photoPlacements[collectionPhotoId('Portrait')],
     label: 'Enquiry',
   },
 } as const;
 
 export const publicRoutes = [
   ...Object.keys(pages),
+  ...services.map((service) => service.path),
   ...stories.map((story) => '/story/' + story.slug),
 ];
 export const privateLogin = '/studio/login';
@@ -95,9 +104,12 @@ export function headTags(
   const path = normalizePath(pathname);
   const login = path === privateLogin;
   const story = stories.find((item) => path === '/story/' + item.slug);
-  const page = Object.hasOwn(pages, path)
-    ? pages[path as keyof typeof pages]
-    : undefined;
+  const service = services.find((item) => item.path === path);
+  const page = service
+    ? { ...service, image: photoPlacements[storyCoverId(service.featured)] }
+    : Object.hasOwn(pages, path)
+      ? pages[path as keyof typeof pages]
+      : undefined;
   const meta = (name: string, content: string): HeadTag => ({
     tag: 'meta',
     attributes: { name, content },
@@ -135,16 +147,32 @@ export function headTags(
       : photoPlacements[storyCoverId(story.slug)]
     : page!.image;
   const canonical = absolute(path);
+  const dimensions = bundledDimensions(image.src);
+  const pixels = (value: number) => ({
+    '@type': 'QuantitativeValue',
+    value,
+    unitText: 'pixels',
+  });
   const photo = {
     '@type': 'ImageObject',
     '@id': canonical + '#primaryimage',
     contentUrl: absolute(image.src),
     description: image.alt,
+    ...(dimensions?.height
+      ? { width: pixels(dimensions.width), height: pixels(dimensions.height) }
+      : {}),
+  };
+  const areaServed = {
+    '@type': 'City',
+    name: 'Surat',
+    containedInPlace: { '@type': 'State', name: 'Gujarat' },
   };
   const business = {
     '@type': 'Organization',
     '@id': organization,
     name: studioName,
+    description: pages['/'].description,
+    telephone: '+' + studioContacts[0].phone,
     url: absolute('/'),
     logo: absolute('/brand/shree-capture-dark.png'),
     email: studioEmail,
@@ -154,7 +182,7 @@ export function headTags(
       telephone: '+' + phone,
     })),
     sameAs: [studioInstagram.url],
-    areaServed: { '@type': 'Country', name: 'India' },
+    areaServed,
   };
   const graph: object[] = [
     business,
@@ -167,17 +195,24 @@ export function headTags(
     },
     photo,
   ];
-  if (path === '/' || path === '/about' || path === '/enquiry') {
-    for (const service of [
-      'Wedding photography',
-      'Portrait photography',
-      'Travel photography',
-    ]) {
+  if (service || path === '/') {
+    for (const item of service ? [service] : services) {
       graph.push({
         '@type': 'Service',
-        name: service,
+        '@id': absolute(item.path) + '#service',
+        name: item.label,
+        serviceType:
+          item.category === 'Wedding'
+            ? ['Wedding photography', 'Wedding cinematography']
+            : [
+                'Portrait photography',
+                'Pre-wedding photography',
+                'Engagement portraits',
+              ],
+        url: absolute(item.path),
+        description: item.description,
         provider: { '@id': organization },
-        areaServed: { '@type': 'Country', name: 'India' },
+        areaServed,
       });
     }
   }
@@ -232,6 +267,12 @@ export function headTags(
     property('og:url', canonical),
     property('og:image', photo.contentUrl),
     property('og:image:alt', image.alt),
+    ...(photo.width && photo.height
+      ? [
+          property('og:image:width', String(photo.width.value)),
+          property('og:image:height', String(photo.height.value)),
+        ]
+      : []),
     meta('twitter:card', 'summary_large_image'),
     meta('twitter:title', heading + ' | ' + studioName),
     meta('twitter:description', description),

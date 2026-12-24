@@ -24,11 +24,13 @@ environment to match the actual frontend URLs.
 
 ## Production
 
-Run `npm run build` and serve `dist/` as a static site. Configure the host's
-SPA fallback to `index.html` so direct visits such as `/studio/login` work.
+Run `npm run build` and serve `dist/` as a static site. Use the explicit route
+rewrites below and preserve 404 responses for unknown paths.
 Set `VITE_API_BASE_URL` to the dedicated HTTPS backend URL including `/api`
 for the standalone public build. Set `VITE_STUDIO_URL` to the private Studio
 origin and `VITE_PORTFOLIO_EDITOR_URL` to the backend-hosted portfolio editor.
+Use the [production template](.env.production.example) for build-time values.
+Keep database, email and storage credentials in the backend environment.
 The backend-hosted editor uses relative `/api` and shares the private Studio's
 host-only session cookie. The public site keeps its own configured
 `SITE_ORIGIN` for enquiry submission. See the backend repository's
@@ -41,9 +43,14 @@ seed snapshot. The frontend owns bundled photos, and authentication, storage
 credentials and saved placement metadata belong in the API.
 
 Run `npm run format`, `npm run format:check`, `npm run lint`,
-`npm run typecheck`, and `npm run build` to verify the frontend.
+`npm run typecheck`, and `npm run build` to verify the frontend. Run
+`npm run test:header-hover` with Chrome available for navigation, layout and
+enquiry form reliability. The backend operations runbook covers availability,
+monitoring, backup and release approval.
 
 ## Public search and release routing
+
+See the [SEO audit and owner guide](SEO.md) before release.
 
 `npm run build` prerenders the public routes into `dist`. The generated
 `sitemap.xml`, `robots.txt` and directory index files share the same published
@@ -60,6 +67,10 @@ the generated `index.html`.
 
 | Source | Destination |
 | --- | --- |
+| `/services/wedding-photography` | `/services/wedding-photography/index.html` |
+| `/services/portrait-photography` | `/services/portrait-photography/index.html` |
+| `/packages` | `/packages/index.html` |
+| `/packages/shared` | `/packages/shared/index.html` |
 | `/work` | `/work/index.html` |
 | `/stories` | `/stories/index.html` |
 | `/about` | `/about/index.html` |

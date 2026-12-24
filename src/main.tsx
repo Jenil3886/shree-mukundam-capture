@@ -2,9 +2,12 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { observeBrowserErrors } from './components/studio/browserErrors';
 import { preloadPage } from './routes';
 import './fonts/fonts.css';
 import './styles.css';
+
+observeBrowserErrors();
 
 const root = document.getElementById('root')!;
 // Some static hosts expose directory index files at their literal URL as well.

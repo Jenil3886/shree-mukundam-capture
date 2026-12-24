@@ -7,6 +7,7 @@ import StudioToolbar from './components/studio/StudioToolbar';
 import StudioProvider from './components/studio/StudioProvider';
 import Seo from './seo/Seo';
 import { publicPageRoutes } from './routes';
+import { reportBrowserError } from './components/studio/browserErrors';
 
 class RouteErrorBoundary extends Component<
   { children: ReactNode; path: string },
@@ -23,6 +24,10 @@ class RouteErrorBoundary extends Component<
     state: { path: string },
   ) {
     return path === state.path ? null : { failed: false, path };
+  }
+
+  componentDidCatch() {
+    reportBrowserError('render');
   }
 
   render() {

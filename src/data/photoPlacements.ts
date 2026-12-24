@@ -23,6 +23,7 @@ export interface PhotoPlacement {
   mobileRatio: number;
   desktopRatio: number;
   sizes: string;
+  bundledSizes?: string;
 }
 
 export interface SavedPhoto {
@@ -60,26 +61,29 @@ const bundledAlt: Record<string, string> = {
   '/images/work-wedding-haldi.jpg':
     'A sunlit haldi celebration with marigold decorations in Surat.',
   '/images/work-portrait-studio.jpg':
-    'A woman in a cream sari stands beside a carved stone pillar in Ahmedabad.',
+    'A seated artisan works with a hand tool at a courtyard table.',
   '/images/work-travel-kutch.jpg':
-    'An open salt flat and softly lit sky at dusk in Kutch.',
+    'A lone figure crosses the white salt flats under a golden sky in Kutch.',
   '/images/work-wedding-baraat.jpg':
-    'A quiet portrait by the window before the baraat in Surat.',
+    'A groom adjusts his turban in a mirror before the baraat in Surat.',
   '/images/work-travel-spiti.jpg':
     'Whitewashed monastery buildings and distant mountains in Spiti Valley.',
   '/images/story-portrait-hero.jpg':
     'A woman in a cream sari walks through a sunlit stone colonnade in Ahmedabad.',
-  '/images/portrait-3.jpg': 'A close-up portrait in soft golden-hour light.',
+  '/images/portrait-3.jpg':
+    'A woman in a rust-coloured top smiles against softly lit trees.',
   '/images/portrait-4.jpg':
-    'Light and shadows fall across sandstone steps during an outdoor portrait session.',
-  '/images/portrait-5.jpg': 'A portrait beside a carved stone pillar.',
+    'A woman sits on sandstone steps beside bright pink flowers.',
+  '/images/portrait-5.jpg':
+    'A woman in a dark blue sari rests her hand on a carved pillar.',
   '/images/portrait-6.jpg':
-    'Handloom fabric and antique-gold details in a portrait.',
-  '/images/portrait-7.jpg': 'A portrait along the sunlit verandah.',
+    'A close view of gold bangles and the folded edge of a cream sari.',
+  '/images/portrait-7.jpg':
+    'A woman stands in a long verandah framed by carved columns.',
   '/images/portrait-8.jpg':
-    'An unposed portrait between frames at the colonnade.',
+    'A woman laughs in warm light against a blurred garden.',
   '/images/portrait-9.jpg':
-    'A final portrait as dusk settles over the courtyard.',
+    'A seated woman in a pale sari with courtyard lamps glowing behind her.',
 };
 
 const placements: PhotoPlacement[] = [
@@ -125,6 +129,12 @@ const placements: PhotoPlacement[] = [
         : photo.portrait
           ? 3 / 4
           : 3 / 2,
+      // Portrait pairs share the mobile row (32px margins + 10px gap).
+      // Keep extra pixels for landscape originals cropped into narrow frames.
+      bundledSizes:
+        photo.portrait && !photo.fullWidth
+          ? '(max-width: 767px) calc(50vw - 12px), min(44vw, 623px)'
+          : undefined,
       sizes: `${mobileSize}, ${photo.fullWidth ? 1184 : 580}px`,
     })),
   ]),

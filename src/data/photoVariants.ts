@@ -19,6 +19,14 @@ const originalWidths: Record<string, number> = {
   'work-wedding-haldi': 1200,
 };
 
+export function bundledDimensions(src: string) {
+  const name = /^\/images\/([a-z0-9-]+)\.jpg$/.exec(src)?.[1];
+  const width = name && originalWidths[name];
+  if (!width) return;
+  const height = { 896: 1200, 1200: 896, 1264: 848, 1376: 768 }[width];
+  return { width, height };
+}
+
 export function bundledPhotoVariants(src: string) {
   const name = /^\/images\/([a-z0-9-]+)\.jpg$/.exec(src)?.[1];
   const width = name && originalWidths[name];

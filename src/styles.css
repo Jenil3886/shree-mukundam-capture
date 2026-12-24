@@ -491,6 +491,12 @@ button:disabled { cursor: wait; }
   .studio-login-page, .missing-page { grid-template-columns: 1fr; }
   .studio-login-photo, .missing-photo { min-height: 280px; height: 34svh; }
   .studio-login-panel, .missing-copy { padding: 35px 22px 48px; }
+  /* Keep the long gallery footer in the DOM and reserve its space while
+     avoiding offscreen layout and Tenor Sans work during the first paint. */
+  :is(.portfolio-page, .story-page) ~ .site-footer {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 1160px;
+  }
   .footer-cta { padding: 46px 20px 40px; }
   .footer-cta h2 { margin: 15px auto 22px; font-size: clamp(39px,9vw,54px); }
   .footer-main { width: calc(100% - 40px); padding-top: 36px; }
@@ -513,4 +519,22 @@ button:disabled { cursor: wait; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .portfolio-image { transform: none !important; }
+}
+
+.service-lead { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6vw; padding-block: var(--section); border-bottom: 1px solid var(--line); }
+.service-lead h1 { margin: 14px 0 22px; font-size: clamp(40px,5vw,74px); line-height: 1.06; }
+.service-lead p:not(.editorial-overline), .service-details > div:last-child > p, .service-details details, .story-note p { font: 400 15px/1.8 var(--sans); color: var(--muted); }
+.service-lead .primary-action, .service-details .editorial-link { margin-top: 24px; }
+.service-lead figure > a { display: block; aspect-ratio: 4/3; }
+.service-lead figcaption { margin-top: 12px; }
+.service-details h3, .story-note h2 { font: 400 28px/1.25 var(--display); margin: 24px 0 12px; }
+.service-details details { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.service-details summary { cursor: pointer; color: var(--ink); font-weight: 500; }
+.service-details details p { margin-top: 10px; }
+.service-links { display: flex; flex-wrap: wrap; gap: 20px 34px; justify-content: center; padding-block: 28px; border-top: 1px solid var(--line); }
+.story-note { max-width: 64ch; margin: auto; padding: 30px 20px; }
+.story-note a { margin-top: 18px; }
+@media (max-width: 767px) {
+  .service-lead { grid-template-columns: minmax(0,1fr); gap: 32px; }
+  .service-lead h1 { font-size: clamp(36px,9vw,54px); }
 }

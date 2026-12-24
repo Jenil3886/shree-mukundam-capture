@@ -1,3 +1,4 @@
+import { services } from './data/services';
 import { use, type ComponentType } from 'react';
 import { matchRoutes } from 'react-router-dom';
 
@@ -31,6 +32,7 @@ function route<Props extends object>(
   return { entry, Page, preload };
 }
 
+const servicePage = route('ServicePage', () => import('./pages/ServicePage'));
 const home = route('Home', () => import('./pages/Home'));
 const work = route('OurWork', () => import('./pages/OurWork'));
 const story = route('PhotoStory', () => import('./pages/PhotoStory'));
@@ -49,12 +51,21 @@ const concept = route('ConceptPreview', async () => {
 
 export const publicPageRoutes = [
   { path: '/', page: home, element: <home.Page /> },
+  ...services.map((service) => ({
+    path: service.path,
+    page: servicePage,
+    element: <servicePage.Page service={service} />,
+  })),
   { path: '/work', page: work, element: <work.Page /> },
   { path: '/stories', page: work, element: <work.Page editorial /> },
   { path: '/story/:slug', page: story, element: <story.Page /> },
   { path: '/about', page: about, element: <about.Page /> },
   { path: '/packages', page: packages, element: <packages.Page /> },
-  { path: '/packages/shared', page: packages, element: <packages.Page shared /> },
+  {
+    path: '/packages/shared',
+    page: packages,
+    element: <packages.Page shared />,
+  },
   { path: '/enquiry', page: enquiry, element: <enquiry.Page /> },
   { path: '/studio/login', page: studioLogin, element: <studioLogin.Page /> },
   ...(import.meta.env.DEV
