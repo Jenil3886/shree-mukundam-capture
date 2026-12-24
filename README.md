@@ -8,23 +8,19 @@ portfolio editor after the password is saved.
 
 ## Run locally
 
-Use Node.js 24.24.0 for the combined stack. Start all three services with
-`npm run dev:stack` from the backend repository, or run the Express backend
-separately. Leave `VITE_API_BASE_URL` unset or set it to `/api` for local
-development. Vite serves the frontend and forwards `/api` unchanged to
-`http://127.0.0.1:3001`. Set `SHREE_DEV_API_TARGET` in the Vite process
-environment for a different local backend address. Set `VITE_STUDIO_URL` to
-the private Studio origin when running the apps separately.
+Use Node.js 24.24.0. Copy `.env.example` to `.env` once and set
+`VITE_API_BASE_URL=http://localhost:3001/api`. Set `VITE_STUDIO_URL=http://localhost:5181` for Studio links from the website.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:5175`. To use a different port, run
-`npm run dev -- --port 5180` and change backend `SITE_ORIGIN` to the new browser
-origin. Use `localhost` for both apps locally so the session cookie stays
-same-site. The public site uses bundled photos when the API is unavailable.
+Open `http://localhost:5175`. Start the API from its own repository and
+MongoDB separately. Browser requests go directly to port 3001. Use
+`localhost` consistently for the website, Studio and API so local
+credentialed requests stay same-site. Set the browser origins in the backend
+environment to match the actual frontend URLs.
 
 ## Production
 
