@@ -1,3 +1,4 @@
+import { stories } from '../data/portfolio';
 import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
 import App from '../App';
@@ -48,4 +49,14 @@ export async function render(path: string) {
       </StaticRouter>,
     ),
   };
+}
+
+// Only images in the static public gallery. Never enumerate storage or API data.
+export function sitemapImages(url: string) {
+  const story = stories.find(
+    (item) => '/story/' + item.slug === new URL(url).pathname,
+  );
+  return [
+    ...new Set(story?.gallery.map((photo) => new URL(photo.src, url).href)),
+  ];
 }

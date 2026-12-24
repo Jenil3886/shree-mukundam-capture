@@ -12,6 +12,8 @@ const publicPaths = [
   '/about',
   '/packages',
   '/enquiry',
+  '/services/wedding-photography',
+  '/services/portrait-photography',
   ...stories.map(({ slug }) => '/story/' + slug),
 ];
 const htmlHead = (html) => html.split('</head>', 1)[0];
@@ -46,7 +48,10 @@ test('built HTML contains crawlable content and route-specific metadata', async 
   const descriptions = new Set();
   const links = new Set();
   const images = new Set();
+  const graph = new Map();
   for (const path of publicPaths) {
+    const outbound = new Set();
+    graph.set(path, outbound);
     const html = await artifact(
       path === '/' ? '/index.html' : path + '/index.html',
     );
@@ -55,6 +60,28 @@ test('built HTML contains crawlable content and route-specific metadata', async 
       ...head.matchAll(/<link rel="modulepreload" href="([^"]+)">/g),
     ].map((match) => match[1]);
     assert.ok(preloads.length > 0, path);
+    if (path === '/work' || path === '/stories' || path.startsWith('/story/')) {
+      const hints = [...head.matchAll(/<link[^>]*as="image"[^>]*>/gi)]
+        .map(([tag]) => tag)
+        .filter((tag) => /fetchpriority="high"/i.test(tag));
+      assert.equal(hints.length, 1, path);
+      const lead = html.match(/<img[^>]*fetchpriority="high"[^>]*>/i)?.[0];
+      assert.ok(lead, path);
+      assert.equal(attribute(lead, 'loading'), 'eager');
+      assert.ok(attribute(lead, 'srcSet'));
+      assert.equal(
+        attribute(hints[0], 'imageSrcSet'),
+        attribute(lead, 'srcSet'),
+      );
+      assert.equal(attribute(hints[0], 'imageSizes'), attribute(lead, 'sizes'));
+      assert.ok(head.indexOf(hints[0]) < head.indexOf('<script type="module"'));
+      assert.equal(
+        html.split(
+          'rel="preload" as="image" href="/brand/header-wordmark.webp"',
+        ).length,
+        2,
+      );
+    }
     assert.ok(
       preloads.every((file) => !/PhotoEditor|ConceptPreview/.test(file)),
       path,
@@ -71,6 +98,19 @@ test('built HTML contains crawlable content and route-specific metadata', async 
       ]),
     );
     assert.ok(metas.get('description'), path);
+    assert.equal(metas.get('og:site_name'), 'Shree Capture');
+    assert.equal(metas.get('og:title'), title);
+    assert.equal(metas.get('twitter:title'), title);
+    assert.equal(metas.get('og:description'), metas.get('description'));
+    assert.equal(metas.get('twitter:description'), metas.get('description'));
+    assert.equal(metas.get('twitter:image'), metas.get('og:image'));
+    assert.equal(metas.get('robots'), 'index, follow, max-image-preview:large');
+    assert.equal(
+      seoTags(head, 'link').filter(
+        (tag) => attribute(tag, 'rel') === 'canonical',
+      ).length,
+      1,
+    );
     descriptions.add(metas.get('description'));
     assert.equal(
       seoTags(head, 'link')
@@ -103,6 +143,29 @@ test('built HTML contains crawlable content and route-specific metadata', async 
     const types = structured['@graph'].flatMap((node) => node['@type']);
     for (const type of ['Organization', 'WebSite', 'ImageObject'])
       assert.ok(types.includes(type), path + ' ' + type);
+    const business = structured['@graph'].find(
+      (node) => node['@type'] === 'Organization',
+    );
+    const imageNode = structured['@graph'].find(
+      (node) => node['@type'] === 'ImageObject',
+    );
+    assert.equal(imageNode.contentUrl, metas.get('og:image'));
+    assert.equal(imageNode.width.value, Number(metas.get('og:image:width')));
+    assert.equal(imageNode.height.value, Number(metas.get('og:image:height')));
+    assert.equal(business.areaServed.name, 'Surat');
+    assert.equal(business.name, 'Shree Capture');
+    assert.equal(business.url, canonicalOrigin + '/');
+    assert.equal(new URL(business.logo).origin, canonicalOrigin);
+    images.add(new URL(business.logo).pathname);
+    if (path.startsWith('/services/')) {
+      assert.ok(
+        structured['@graph'].some(
+          (node) =>
+            node['@type'] === 'Service' && node.url === canonicalOrigin + path,
+        ),
+      );
+      assert.match(html, /href="\/enquiry\?category=(Wedding|Portrait)"/);
+    }
     assert.equal(types.includes('Article'), path.startsWith('/story/'), path);
     assert.equal(types.includes('BreadcrumbList'), path !== '/', path);
     assert.doesNotMatch(
@@ -123,9 +186,30 @@ test('built HTML contains crawlable content and route-specific metadata', async 
     }
     for (const [tag] of html.matchAll(/<a\b[^>]+>/g)) {
       const href = attribute(tag, 'href');
-      if (href?.startsWith('/') && !href.startsWith('//'))
-        links.add(new URL(href, local).pathname);
+      if (href?.startsWith('/') && !href.startsWith('//')) {
+        const target = new URL(href, local).pathname;
+        links.add(target);
+        outbound.add(target);
+      }
     }
+  }
+  const reached = new Set(['/']);
+  for (const path of reached) {
+    for (const target of graph.get(path) ?? []) reached.add(target);
+  }
+  for (const path of publicPaths) assert.ok(reached.has(path), path);
+  for (const story of stories) {
+    const url = canonicalOrigin + '/story/' + story.slug;
+    const block = sitemap.split('<loc>' + url + '</loc>')[1].split('</url>')[0];
+    assert.deepEqual(
+      [...block.matchAll(/<image:loc>(.*?)<\/image:loc>/g)].map(
+        (match) => match[1],
+      ),
+      [...new Set(story.gallery.map((photo) => canonicalOrigin + photo.src))],
+    );
+    const html = await artifact('/story/' + story.slug + '/index.html');
+    for (const photo of story.gallery)
+      assert.ok(html.includes('src="' + photo.src + '"'));
   }
   assert.equal(titles.size, publicPaths.length);
   assert.equal(descriptions.size, publicPaths.length);
@@ -142,12 +226,40 @@ test('public preview serves success, redirect and error status codes', async (t)
     const response = await fetch(local + path, { redirect: 'manual' });
     assert.equal(response.status, 200, path);
     assert.match(await response.text(), /<main id="main-content"/, path);
+    const directory = path === '/' ? '' : path;
+    for (const alias of [directory + '/', directory + '/index.html']) {
+      if (alias === path) continue;
+      const redirect = await fetch(local + alias, {
+        method: 'HEAD',
+        redirect: 'manual',
+      });
+      assert.equal(redirect.status, 308, alias);
+      assert.equal(redirect.headers.get('location'), path, alias);
+    }
   }
   const sitemap = await fetch(local + '/sitemap.xml');
   assert.match(sitemap.headers.get('content-type'), /xml/);
+  const listedImages = new Set(
+    [...(await sitemap.text()).matchAll(/<image:loc>(.*?)<\/image:loc>/g)].map(
+      (match) => new URL(match[1]).pathname,
+    ),
+  );
+  for (const path of listedImages) {
+    const response = await fetch(local + path, {
+      method: 'HEAD',
+      redirect: 'manual',
+    });
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('content-type'), /^image\//);
+  }
+  const edit = await fetch(local + '/?edit=1');
+  assert.match(edit.headers.get('x-robots-tag'), /noindex/);
   for (const [path, status] of [
     ['/studio/login', 200],
+    ['/packages/shared', 200],
     ['/story/not-published', 404],
+    ['/services/not-a-service', 404],
+    ['/__concepts/a', 404],
     ['/not-a-route', 404],
     ['/not_a_route', 404],
     ['/404.html', 404],

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { photoAlt, photoPlacements } from '../data/photoPlacements';
-import { bundledPhotoVariants } from '../data/photoVariants';
+import { bundledDimensions, bundledPhotoVariants } from '../data/photoVariants';
 import { useStudio } from './studio/studioContext';
 const PhotoEditor = lazy(() => import('./studio/PhotoEditor'));
 
@@ -42,13 +42,15 @@ function PhotoImage({
       setStatus('loading');
     } else setStatus('error');
   }
+  const dimensions =
+    bundledDimensions(useFallback ? fallback : photo.src) ?? photo;
   const image = (
     <img
       key={`${attempt}-${useFallback}`}
       src={useFallback ? fallback : photo.src}
       alt={photo.alt}
-      width={photo.width ?? 1500}
-      height={photo.height ?? 1000}
+      width={dimensions.width}
+      height={dimensions.height}
       srcSet={
         useFallback
           ? undefined
@@ -58,9 +60,9 @@ function PhotoImage({
       }
       sizes={variants && !useFallback ? sizes : undefined}
       loading={hero ? 'eager' : 'lazy'}
-      fetchPriority={hero ? 'high' : 'auto'}
+      fetchPriority={hero ? 'high' : viewer ? 'low' : 'auto'}
       decoding="async"
-      onLoad={() => setStatus('ready')}
+      onLoad={attempt > 0 ? () => setStatus('ready') : undefined}
       onError={failed}
       style={{ objectPosition: photo.crop }}
       className={`portfolio-image h-full w-full object-cover ${status === 'error' ? 'opacity-0' : 'opacity-100'} ${className}`}
@@ -169,7 +171,11 @@ export default function Photo({
         fallback={placement.src}
         hero={priority}
         className={className}
-        sizes={sizes ?? placement.sizes}
+        sizes={
+          sizes ??
+          (photo === placement ? placement.bundledSizes : undefined) ??
+          placement.sizes
+        }
         viewer={viewer}
       />
       {editing && editor && saved && (

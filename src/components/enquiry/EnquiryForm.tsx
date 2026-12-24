@@ -1,3 +1,4 @@
+import { signal } from '../../seo/events';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { postJson, studioApi } from '../studio/api';
 import { studioContacts, type StudioContact } from '../../data/contacts';
@@ -116,6 +117,7 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
       });
       if (!result?.submitted)
         throw new TypeError('Enquiry acknowledgement missing');
+      signal('enquiry_saved');
       setConfirmation({
         recipient,
         message: createEnquiryMessage(recipient.name, details),

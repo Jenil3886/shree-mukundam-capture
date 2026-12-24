@@ -45,6 +45,7 @@ export function previewSeo(): Plugin {
           if (
             !page ||
             path === '/studio/login' ||
+            path === '/packages/shared' ||
             url.searchParams.get('edit') === '1'
           ) {
             res.setHeader('X-Robots-Tag', 'noindex, nofollow');

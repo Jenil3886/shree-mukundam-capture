@@ -1,3 +1,4 @@
+import { services } from '../data/services';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Photo from '../components/Photo';
@@ -21,16 +22,16 @@ function StoryFeature({ story }: { story: Story }) {
   const [open, setOpen] = useState<number>();
   const title = story.cardTitle ?? story.title;
   const lead = story.gallery[0];
-  const leadIsCover = lead?.src === story.cover;
   const cover = {
     id: lead ? galleryPhotoId(story.slug, lead.id) : storyCoverId(story.slug),
     title,
   };
   const frames = (lead ? story.gallery.slice(1) : []).map((photo) => ({
-      ...photo,
-      id: galleryPhotoId(story.slug, photo.id),
-      title: photo.caption ?? title,
-    }));
+    ...photo,
+    id: galleryPhotoId(story.slug, photo.id),
+    title: photo.caption ?? title,
+  }));
+  const service = services.find((item) => item.category === story.category);
   const index = stories.indexOf(story);
   const previous = stories[(index - 1 + stories.length) % stories.length];
   const next = stories[(index + 1) % stories.length];
@@ -59,9 +60,7 @@ function StoryFeature({ story }: { story: Story }) {
           </p>
           <h1 className="editorial-title">{title}</h1>
           <p>{story.description}</p>
-          {leadIsCover && lead.caption && (
-            <p className="feature-caption">{lead.caption}</p>
-          )}
+          {lead?.caption && <p className="feature-caption">{lead.caption}</p>}
         </div>
       </header>
       {frames.length > 0 && (
@@ -70,6 +69,21 @@ function StoryFeature({ story }: { story: Story }) {
           onView={(photoIndex) => setOpen(photoIndex + 1)}
         />
       )}
+      <section className="story-note">
+        <h2>{story.note.heading}</h2>
+        <p>{story.note.text}</p>
+        {story.slug === 'afternoon-colonnade-portraits' && (
+          <p>
+            <Link className="editorial-link" to="/story/outdoor-portraits">
+              See the full portrait sequence ↗
+            </Link>
+          </p>
+        )}
+        <Link className="editorial-link" to={service?.path ?? work}>
+          {service ? service.label + ' in Surat' : 'Explore travel photography'}{' '}
+          ↗
+        </Link>
+      </section>
       <section className="story-inquiry page-shell">
         <div>
           <h2 className="editorial-title">

@@ -32,13 +32,12 @@ export default function Enquiry() {
     <main id="main-content" tabIndex={-1} className="enquiry-page flex-1">
       <header className="enquiry-opening page-shell">
         <div className="enquiry-intro">
-          <p className="editorial-overline">Get in touch</p>
+          <p className="editorial-overline">Contact Shree Capture</p>
           <h1 className="editorial-title">
             Tell us what you’re <em>planning.</em>
           </h1>
           <p>
-            From weddings and cinematic films to portraits and travel, we’d love
-            to hear what you have in mind.
+            Planning a wedding, film or portrait session in Surat? Share your plans or contact us directly to check availability for another location.
           </p>
         </div>
         <div className="enquiry-opening-photo">

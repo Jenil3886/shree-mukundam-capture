@@ -6,6 +6,7 @@ import { build, type Plugin, type ResolvedConfig } from 'vite';
 export function prerender(): Plugin {
   let config: ResolvedConfig;
   const pageChunks = new Map<string, string[]>();
+  const styles = new Map<string, string[]>();
   return {
     name: 'shree-public-prerender',
     apply: 'build',
@@ -35,6 +36,7 @@ export function prerender(): Plugin {
         const files = new Set<string>();
         chunksFor(chunk.fileName, files);
         pageChunks.set(entry, [...files]);
+        styles.set(entry, [...(chunk.viteMetadata?.importedCss ?? [])]);
       }
     },
     async closeBundle() {
@@ -71,6 +73,7 @@ export function prerender(): Plugin {
           publicRoutes,
           sharedPackages,
           sitemapUrls,
+          sitemapImages,
         } = (await import(
           pathToFileURL(resolve(scratch, 'render.mjs')).href
         )) as {
@@ -80,6 +83,7 @@ export function prerender(): Plugin {
           privateLogin: string;
           sharedPackages: string;
           publicRoutes: string[];
+          sitemapImages(url: string): string[];
           sitemapUrls(): string[];
         };
         for (const path of [
@@ -97,24 +101,56 @@ export function prerender(): Plugin {
           const preloads = (pageChunks.get(page.entry ?? '') ?? []).map(
             (file) => `<link rel="modulepreload" href="/${file}">`,
           );
-          const head = [page.head, ...preloads].join('\n    ');
+          const css = (styles.get(page.entry ?? '') ?? []).map(
+            (file) => `<link rel="stylesheet" href="/${file}">`,
+          );
+          // React emits resource hints at the start of renderToString output.
+          // Reuse the actual srcset and sizes before script discovery, without
+          // adding another download or guessing the LCP asset from the OG card.
+          const lead: string[] = [];
+          const body = page.body.replace(
+            /<link rel="preload" as="image"[^>]*>/g,
+            (hint) => {
+              if (hint.includes('fetchPriority="high"')) {
+                lead.push(hint);
+                return '';
+              }
+              const wordmark = 'href="/brand/header-wordmark.webp"';
+              return hint.includes(wordmark) && template.includes(wordmark)
+                ? ''
+                : hint;
+            },
+          );
+          const head = [...lead, page.head].join('\n    ');
           const html = template
+            .replace(
+              '</head>',
+              () => [...css, ...preloads].join('\n    ') + '\n  </head>',
+            )
             .replace(headMarker, () => head)
             .replace(
               rootMarker,
-              () =>
-                `<div id="root" data-prerendered="${path}">${page.body}</div>`,
+              () => `<div id="root" data-prerendered="${path}">${body}</div>`,
             );
           await writeFile(target, html);
         }
-        const urls = sitemapUrls().map(
-          (url: string) => `  <url><loc>${url}</loc></url>`,
-        );
+        const xml = (url: string) =>
+          url
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;');
+        const urls = sitemapUrls().map((url) => {
+          const images = sitemapImages(url).map(
+            (src) =>
+              `<image:image><image:loc>${xml(src)}</image:loc></image:image>`,
+          );
+          return `  <url><loc>${xml(url)}</loc>${images.join('')}</url>`;
+        });
         await writeFile(
           resolve(out, 'sitemap.xml'),
           [
             '<?xml version="1.0" encoding="UTF-8"?>',
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
             ...urls,
             '</urlset>',
             '',

@@ -5,6 +5,7 @@ import Photo from '../Photo';
 
 type Props = {
   story: Story;
+  editorial?: boolean;
   frame: Story['frame'];
   headingLevel?: 2 | 3;
   onView?: () => void;
@@ -13,6 +14,7 @@ type Props = {
 export default function StoryCard({
   story,
   frame,
+  editorial,
   headingLevel = 2,
   onView,
 }: Props) {
@@ -34,13 +36,13 @@ export default function StoryCard({
         <Heading>
           <Link to={`/story/${story.slug}`}>{title}</Link>
         </Heading>
-        <p>{story.description}</p>
+        <p>{editorial ? story.note.heading : story.description}</p>
         <Link
           className="text-action"
           to={`/story/${story.slug}`}
           aria-label={`Read story: ${title}`}
         >
-          View story <span aria-hidden="true">↗</span>
+          {editorial ? 'Read story' : 'View story'} <span aria-hidden="true">↗</span>
         </Link>
       </div>
     </article>

@@ -1,3 +1,4 @@
+import ServiceLinks from '../components/ServiceLinks';
 import { HomeAboutEditorial } from '../components/AboutEditorial';
 import { getAboutStory } from '../data/aboutStory';
 import { Link } from 'react-router-dom';
@@ -31,7 +32,7 @@ export default function Home() {
         </div>
         <div className="opening-wash" />
         <div className="opening-welcome">
-          <p>Weddings · Portraits · Journeys</p>
+          <p>Photography &amp; cinematography · Surat, Gujarat</p>
           <h1 id="home-heading">Shree <em>Capture</em></h1>
           <span>Photographs, felt for a lifetime</span>
           <Link to="/work">Enter the collection <span aria-hidden="true">↗</span></Link>
@@ -51,6 +52,7 @@ export default function Home() {
         </div>
       </section>
 
+      <ServiceLinks />
       {showAboutStory ? <HomeAboutEditorial /> : <section className="home-introduction" id="about">
         <figure className="introduction-image">
           <Photo id="home:hero" editor={false} sizes="(max-width: 767px) 90vw, 35vw" />
@@ -59,7 +61,7 @@ export default function Home() {
         <div className="introduction-copy">
           <p className="editorial-overline">The way we see it</p>
           <h2>Let the day unfold.<br />We’ll keep what <em>matters.</em></h2>
-          <p>Shree Capture makes photographs of people, celebrations and places with patience and care. The in-between moments often become the ones we return to.</p>
+          <p>We’re three brothers behind Shree Capture, a photography and cinematography studio serving Surat, Gujarat. We photograph weddings, portraits and journeys. The in-between moments often become the ones we return to.</p>
           <Link className="editorial-link" to="/about">A little about the studio <span aria-hidden="true">↗</span></Link>
           <span className="signature-word">Shree Capture</span>
         </div>

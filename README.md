@@ -8,32 +8,34 @@ portfolio editor after the password is saved.
 
 ## Run locally
 
-Use Node.js 22.18 or newer and npm. Copy `.env.example` to `.env` and set
-`VITE_API_BASE_URL` to the backend API URL, including `/api`, and
-`VITE_STUDIO_URL` to the private Studio origin. Run the Express API separately
-from the backend repository.
+Use Node.js 24.24.0. Copy `.env.example` to `.env` once and set
+`VITE_API_BASE_URL=http://localhost:3001/api`. Set `VITE_STUDIO_URL=http://localhost:5181` for Studio links from the website.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:5175`. To use a different port, run
-`npm run dev -- --port 5180` and change backend `SITE_ORIGIN` to the new browser
-origin. Use `localhost` for both apps locally so the session cookie stays
-same-site. The public site uses bundled photos when the API is unavailable.
+Open `http://localhost:5175`. Start the API from its own repository and
+MongoDB separately. Browser requests go directly to port 3001. Use
+`localhost` consistently for the website, Studio and API so local
+credentialed requests stay same-site. Set the browser origins in the backend
+environment to match the actual frontend URLs.
 
 ## Production
 
-Run `npm run build` and serve `dist/` as a static site. Configure the host's
-SPA fallback to `index.html` so direct visits such as `/studio/login` work.
-Set `VITE_STUDIO_URL` to the private Studio's HTTPS origin and set
-`VITE_API_BASE_URL` in both apps to the same HTTPS API URL, including `/api`.
-Use same-site custom domains and `SameSite=Lax` for reliable shared cookies.
-Keep the frontend origin in sync with the API's `SITE_ORIGIN`. If the public
-site proxies `/api`, forward only `/api/photos`, `/api/enquiries`, and the
-portfolio session routes under `/api/studio`, and keep `/api/workspace` private
-to the Studio origin. Cookies set on different proxy hosts are separate.
+Run `npm run build` and serve `dist/` as a static site. Use the explicit route
+rewrites below and preserve 404 responses for unknown paths.
+Set `VITE_API_BASE_URL` to the dedicated HTTPS backend URL including `/api`
+for the standalone public build. Set `VITE_STUDIO_URL` to the private Studio
+origin and `VITE_PORTFOLIO_EDITOR_URL` to the backend-hosted portfolio editor.
+Use the [production template](.env.production.example) for build-time values.
+Keep database, email and storage credentials in the backend environment.
+The backend-hosted editor uses relative `/api` and shares the private Studio's
+host-only session cookie. The public site keeps its own configured
+`SITE_ORIGIN` for enquiry submission. See the backend repository's
+`RENDER-SAME-ORIGIN.md` for the release configuration.
+
 
 Photo placement IDs are derived from `src/data/photoPlacements.ts` and the
 portfolio's stable story and photo IDs. Register new placements in the backend's
@@ -41,9 +43,14 @@ seed snapshot. The frontend owns bundled photos, and authentication, storage
 credentials and saved placement metadata belong in the API.
 
 Run `npm run format`, `npm run format:check`, `npm run lint`,
-`npm run typecheck`, and `npm run build` to verify the frontend.
+`npm run typecheck`, and `npm run build` to verify the frontend. Run
+`npm run test:header-hover` with Chrome available for navigation, layout and
+enquiry form reliability. The backend operations runbook covers availability,
+monitoring, backup and release approval.
 
 ## Public search and release routing
+
+See the [SEO audit and owner guide](SEO.md) before release.
 
 `npm run build` prerenders the public routes into `dist`. The generated
 `sitemap.xml`, `robots.txt` and directory index files share the same published
@@ -60,6 +67,10 @@ the generated `index.html`.
 
 | Source | Destination |
 | --- | --- |
+| `/services/wedding-photography` | `/services/wedding-photography/index.html` |
+| `/services/portrait-photography` | `/services/portrait-photography/index.html` |
+| `/packages` | `/packages/index.html` |
+| `/packages/shared` | `/packages/shared/index.html` |
 | `/work` | `/work/index.html` |
 | `/stories` | `/stories/index.html` |
 | `/about` | `/about/index.html` |

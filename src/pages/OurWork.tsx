@@ -1,3 +1,4 @@
+import ServiceLinks from '../components/ServiceLinks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PhotoViewer from '../components/gallery/PhotoViewer';
@@ -30,7 +31,7 @@ export default function OurWork({ editorial = false }: { editorial?: boolean }) 
           </h1>
           <p>
             {editorial
-              ? 'Read about the people, places and wedding traditions behind each photo story.'
+              ? 'Look closer at the light and framing in each story, with ideas for planning your own photographs.'
               : 'Browse the photography portfolio by wedding, portrait or travel collection.'}
           </p>
         </div>
@@ -67,12 +68,14 @@ export default function OurWork({ editorial = false }: { editorial?: boolean }) 
             <StoryCard
               key={story.slug}
               story={story}
+              editorial={editorial}
               frame={story.frame}
               onView={() => setOpen(index)}
             />
           ))}
         </div>
       </div>
+      <ServiceLinks />
       {open !== undefined && items[open] && (
         <PhotoViewer
           key={active ?? 'all'}

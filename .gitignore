@@ -7,3 +7,5 @@ coverage/
 
 # Unapproved About review media remains local.
 /src/data/about-review-local/
+
+!.env.production.example

@@ -173,8 +173,7 @@ function CatalogueHeader() {
       <h1 className="editorial-title">Photography packages</h1>
       <div>
         <p>
-          Explore coverage, photography teams and what you’ll receive for your
-          celebration.
+          For a wedding in Surat, compare the hours and team for each function, then check which photographs, films and delivery dates are included. Share your dates and venues for a tailored quote.
         </p>
         <Link to="/enquiry" className="package-button">
           Request a custom quotation <PackageIcon name="arrow" />

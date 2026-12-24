@@ -561,7 +561,7 @@ test(
           'performance.timeOrigin !== ' +
             beforeRefresh +
             ' && document.readyState === "complete" && ' +
-            "location.pathname === '/work' && " +
+            "location.pathname === '/work' && history.scrollRestoration === 'manual' && " +
             closed +
             " && document.querySelector('.mobile-menu-toggle')?.getClientRects().length > 0",
           'direct route refresh',
@@ -903,6 +903,10 @@ test(
         const second = await evaluate(
           'document.querySelector(".viewer-bar p").textContent',
         );
+        await waitFor(
+          'document.querySelector(".viewer-image").getAttribute("aria-busy") === "false"',
+          'second photograph decoded before swiping',
+        );
         const center = await evaluate(`(() => {
           const { left, top, width, height } = document.querySelector('.viewer-image').getBoundingClientRect();
           return { x: left + width / 2, y: top + height / 2 };
@@ -1034,6 +1038,8 @@ test(
       }
 
       await evaluate(`(() => {
+        window.conversions = [];
+        window.addEventListener('shree:conversion', event => window.conversions.push(event.detail));
         const fetchOriginal = window.fetch.bind(window);
         let attempt = 0;
         window.fetch = (input, ...options) => {
@@ -1123,6 +1129,24 @@ test(
           payloads: window.enquiryPayloads,
         };
       })()`);
+      if (!process.env.PUBLIC_SITE_URL) {
+        assert.deepEqual(await evaluate('window.conversions'), [
+          'enquiry_saved',
+        ]);
+        const clicks = await evaluate(`(() => {
+          for (const selector of ['.form-submit a', 'a[href^="tel:"]']) {
+            const link = document.querySelector(selector);
+            link.addEventListener('click', event => event.preventDefault(), { once: true });
+            link.click();
+          }
+          return window.conversions;
+        })()`);
+        assert.deepEqual(clicks, [
+          'enquiry_saved',
+          'whatsapp_click',
+          'phone_click',
+        ]);
+      }
       assert.equal(result.phone, '/916351195084');
       assert.match(result.message, /^Hello Jenil,/);
       assert.match(result.message, /Mobile Audit/);
